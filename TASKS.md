@@ -8,7 +8,7 @@
 
 - [ ] **Optional audit fix.** An `overrides` entry for `prosemirror-view` and `markdown-it` could clear the `npm audit` high findings that come through `@forge/bridge 7.4.0` (section 4). It needs a `forge tunnel` check of the issue panel, and it has not been tried. Until then, CI gates audit on critical findings only.
 - [ ] **LICENSE.** No `LICENSE` file exists yet (section 9). It needs the copyright holder's name. `package.json` already declares MIT.
-- [ ] **Live acceptance.** Section 5 is blocked until there is a dedicated developer site with synthetic data and four test accounts.
+- [ ] **Live acceptance.** A first live pass of the panel and the Rovo interview worked on the development site (see section 3). The full section 5 run is still open: it needs a dedicated developer site with synthetic data and four test accounts (expert, independent reviewer, project admin, unauthorised user), and the review, revision, Confluence draft, sync, recovery and MCP cases have not been run.
 
 ## 1. Review summary
 
@@ -73,9 +73,8 @@ Status on 2026-12-04: code complete and covered by unit tests, **not yet run in 
 - [x] **Add README text:** a "Judge quick start" section, the manual start, the tailored questions, and that role removal is not supported. The quick start is marked as untested until section 5 is done, and the installation link is a placeholder.
 - [x] **`forge lint` run (Forge CLI 16.0.0, 2026-12-05).** It found one error that no local test caught: the `synchronize-handover-to-confluence` action description was exactly 255 characters, and the folded YAML adds a newline. It is shortened, and `forge lint` now reports no issues. `test/manifest-contract.test.mjs` now fails any action description over 254 characters. The `query-expert-context` description was also shortened to keep it readable for the agent.
 - [x] **First live finding (2026-12-05, issue panel on the development site).** The panel and the **Start handover interview** button render, but every text box showed `[object Object]` and could not be edited, and saving failed with "must be text". Cause: UI Kit's `TextArea` calls `onChange` with a change event, and the panel stored that event as the text. Fixed with `readTextInputValue` (`src/domain/form-input.js`), which reads `event.target.value`. No record was saved with the bad value, because the draft validation rejected it. This is the kind of defect only a live run finds, so keep running the section 5 cases.
-- [ ] **Still to do for section 3:**
-  - Deploy to development and open the issue panel and governance page in a tunnel to confirm the UI renders with the stable packages and shows the new profile card.
-  - Confirm in Rovo that the agent follows `interviewProfile` (live check, section 5).
+- [x] **Live check of the section 3 work (2026-12-05).** Version 3.2.0 was deployed to the development environment and tested on issue CLSD-6 on the `<demo-site>` site by the project owner. Reported working: the issue panel renders with the stable `@forge/react 12.6.0`, the **Start handover interview** button, typing in the five text boxes (after the `[object Object]` fix), saving a draft, and the Rovo interview with the tailored questions. Details such as the exact wording the agent used and whether it asked one question at a time were not recorded; capture them in the section 5 run.
+- [ ] **Still to do for section 3:** open the governance page (`jira:projectPage`) on a live project and confirm it renders. Test on a team-managed and a company-managed project, because it is not known whether both show Forge project pages.
 
 ## 4. P0: tests and speed
 
