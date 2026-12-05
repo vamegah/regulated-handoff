@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+// UI Kit cannot render under Node, so these checks read the source instead.
+// They catch the mistakes that blank the whole panel in Jira: a browser tag
+// such as <div>, a component that does not exist, or an import from a package
+// Forge UI Kit does not support.
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const FRONTEND_FILES = ['src/frontend/index.jsx', 'src/frontend/governance.jsx'];
+
+// The UI Kit components from @forge/react that this project is allowed to use.
+const UI_KIT_COMPONENTS = new Set([
+  'Badge', 'BarChart', 'Box', 'Button', 'ButtonGroup', 'Calendar', 'Checkbox', 'Code',
+  'CodeBlock', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
+  'FormHeader', 'FormSection', 'Heading', 'HelperMessage', 'HorizontalBarChart',
+  'HorizontalStackBarChart', 'Icon', 'Inline', 'Label', 'LineChart', 'LinkButton',
+  'List', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter',
+  'ModalHeader', 'ModalTitle', 'ModalTransition', 'PieChart', 'ProgressBar',
+  'ProgressTracker', 'Radio', 'RadioGroup', 'Range', 'Select', 'SectionMessage',
+  'SectionMessageAction', 'SingleValueChart', 'Spinner', 'Stack', 'StackBarChart',
+  'Tab', 'TabList', 'TabPanel', 'Tabs', 'Tag', 'TagGroup', 'TextArea', 'Textfield',
+  'TimePicker', 'Toggle', 'Tooltip', 'Text', 'ValidMessage', 'RequiredAsterisk',
+  'Image', 'Link', 'UserPicker', 'User', 'UserGroup', 'Em', 'Strike', 'Strong',
+  'Frame', 'DynamicTable', 'InlineEdit', 'Popup', 'AdfRenderer',
+]);
+
+const ALLOWED_PACKAGES = new Set(['react', '@forge/react', '@forge/bridge']);
+const SECTION_MESSAGE_APPEARANCES = new Set([
+  'information', 'info', 'warning', 'error', 'success', 'discovery',
+]);
+
+function read(file) {
+  return fs.readFileSync(path.join(root, file), 'utf8');
+}
+
+for (const file of FRONTEND_FILES) {
+  const source = read(file);
+
+  test(`${file} imports only supported packages`, () => {
+    const specifiers = [...source.matchAll(/^import\s[^;]*?from\s+['"]([^'"]+)['"]/gms)]
+      .map((match) => match[1]);
+
+    assert.ok(specifiers.length > 0);
+
+    for (const specifier of specifiers) {
+      const isRelative = specifier.startsWith('.');
+      assert.ok(
+        isRelative || ALLOWED_PACKAGES.has(specifier),
+        `${file} imports ${specifier}, which UI Kit does not support`
+      );
+    }
+  });
+
+  test(`${file} imports only UI Kit components from @forge/react`, () => {
+    const imports = source.match(/import\s+ForgeReconciler,\s*\{([^}]*)\}\s+from\s+'@forge\/react'/s);
+    assert.ok(imports, 'expected a named import from @forge/react');
+
+    const names = imports[1].split(',').map((name) => name.trim()).filter(Boolean);
+
+    for (const name of names) {
+      // Hooks such as useProductContext are exported by @forge/react too.
+      if (/^use[A-Z]/.test(name)) continue;
+      assert.ok(UI_KIT_COMPONENTS.has(name), `${name} is not an allowed UI Kit component`);
+    }
+  });
+
+  test(`${file} renders only imported UI Kit components`, () => {
+    const imports = source.match(/import\s+ForgeReconciler,\s*\{([^}]*)\}\s+from\s+'@forge\/react'/s);
+    const imported = new Set(imports[1].split(',').map((name) => name.trim()).filter(Boolean));
+    const tags = new Set(
+      [...source.matchAll(/<([A-Za-z][A-Za-z0-9.]*)[\s>/]/g)].map((match) => match[1])
+    );
+
+    for (const tag of tags) {
+      // React wrappers that render no DOM element of their own are fine.
+      if (['React.StrictMode', 'React.Fragment', 'Fragment'].includes(tag)) continue;
+      // Components defined in the same file are fine.
+      if (new RegExp(`(function|const)\\s+${tag}\\b`).test(source)) continue;
+      assert.ok(
+        imported.has(tag),
+        `<${tag}> is used but not imported from @forge/react (browser tags such as <div> break UI Kit)`
+      );
+    }
+
+    for (const tag of ['div', 'span', 'p', 'table', 'Table', 'strong', 'br']) {
+      assert.equal(tags.has(tag), false, `<${tag}> must not be used`);
+    }
+  });
+
+  test(`${file} registers the app with ForgeReconciler`, () => {
+    assert.match(source, /ForgeReconciler\.render\(/);
+  });
+
+  test(`${file} uses valid SectionMessage appearances`, () => {
+    const appearances = [...source.matchAll(/<SectionMessage\s+appearance="([^"]+)"/g)]
+      .map((match) => match[1]);
+
+    for (const appearance of appearances) {
+      assert.ok(SECTION_MESSAGE_APPEARANCES.has(appearance), `unknown appearance ${appearance}`);
+    }
+  });
+}
+
+test('the issue panel offers the manual interview start and reads its inputs from context', () => {
+  const source = read('src/frontend/index.jsx');
+
+  assert.match(source, /Start handover interview/);
+  assert.match(source, /startManualCaptureRequest/);
+  assert.match(source, /context\?\.extension\?\.issue\?\.id/);
+});
+
+test('frontend files do not use client storage or dangerous HTML', () => {
+  for (const file of FRONTEND_FILES) {
+    const source = read(file);
+
+    assert.equal(/dangerouslySetInnerHTML|innerHTML|eval\(|localStorage|document\./.test(source), false, file);
+  }
+});

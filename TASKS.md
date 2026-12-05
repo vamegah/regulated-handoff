@@ -1,0 +1,169 @@
+# Test, optimize, and deploy: Codegeist 2026
+
+**App:** `regulated-handoff-context` (Forge, Jira + Confluence + Rovo).
+**Review date:** 2026-12-04. **Deadline:** 2026-12-22, 12:00 p.m. Pacific Time (18 days). Target final submission on Dec 20 and keep Dec 21 as a buffer.
+**Sources:** codebase review (`manifest.yml`, `src/`, `test/`, `README.md`, `.github/workflows/ci.yml`) and the [Official Rules](https://codegeist2026.devpost.com/rules).
+
+## 1. Review summary
+
+### What is verified (run on 2026-12-04)
+
+- `npm test`: 156 of 156 pass. `npm run verify`: 44 of 44 pass. `npm run lint`: clean.
+- The earlier claim that the app has no tests is out of date. Pure rules, mocked Forge/KVS service paths, and prompt contracts are covered. CI (`.github/workflows/ci.yml`) runs all three commands on Node 24.
+- The previous `forge lint` run reported 0 errors and one `MAJOR_VERSION_RULE` approval (scope change). Version 3.0.0 is deployed to development.
+
+### What is not verified
+
+- No live end-to-end run has happened in Jira, Rovo, Confluence, or the Atlassian MCP server. Cases A1–A10 in `docs/acceptance-runbook.md` are still blocked. The Rules require the app to "function as depicted in the video", so this is the largest risk.
+- No test renders `src/frontend/index.jsx` or `src/frontend/governance.jsx`. Only their view-model helpers are tested.
+- No test covers the exported Forge handler wrappers (`captureExpertHandover`, `queryExpertContext`, and the others) or the `src/resolvers/index.js` permission paths. The tests call the `...Impl` functions with injected dependencies.
+- The prompt-injection checks are local string-contract tests. They do not exercise a real Rovo agent.
+
+### Gaps between the pitch and the code
+
+1. **Role removal is not a trigger.** The Jira events reference has no project-role-membership event, so it cannot be implemented. Dropped from the pitch (section 3).
+2. **Questions are not tailored.** The five sections are fixed. A grep of `src/` finds no issue-type or compliance-label logic and no ISO 14971 or ISO 26262 question sets. Regulation tags are only passed in by hand when publishing to Confluence.
+3. **The app depends on a `Handover` status that judge sites will not have.** A read-only check of the acceptance site found no such status in any of its 25 projects. A judge who installs the app and cannot trigger it will score it as non-functional.
+4. **Teamwork Graph is not used.** Do not enter that bonus category.
+
+### Risks found in the code and repo
+
+- **Pre-release dependencies.** `package.json` pins `@forge/bridge 7.4.0-next.4` and `@forge/react 12.6.0-next.2`. `.npmrc` also forces legacy peer resolution. A `next` build can break or disappear.
+- **Third-party tooling committed in the app folder.** `.agents/`, `.claude/`, `.codex/`, `.gemini/`, `.github/skills/` and `.mcp.json` contain vendor skill files, Python scripts, and security-rule fixtures. Rules section 4 requires the Submission to be your original work with no IP violation, so keep these out of any repo or archive you submit.
+- **The app folder is not a git repository.** The Rules ask for evidence that a pre-existing project was "updated or rebuilt in Forge after the start of the Submission Period" (Oct 27, 2026). Commit history is the cleanest proof.
+- **Slow test run.** The full suite takes about 59 s. Each of the 24 test files takes 2.4–3.0 s on its own, so the cost is mostly process start-up and importing `src/index.js` (2,558 lines, which imports the Forge SDK), not test logic. No test uses timers or sleeps.
+- **Unquoted lint globs.** `"lint": "eslint src/**/* ..."` depends on shell expansion and behaves differently on Windows and Linux.
+- **Demo site.** The planned demo site, `<demo-site>.atlassian.net`, is classified by Forge CLI as production. Use a separate developer site for acceptance and the video.
+
+## 2. What the Rules require
+
+| Rule | Source | App status |
+| --- | --- | --- |
+| Built on Forge, at least one Atlassian product or capability | Sec. 4 | Met: Jira, Confluence, Rovo |
+| Category: Apps for Specialized Industries | Sec. 4 | Fits (healthcare, manufacturing, automotive) |
+| Bonus: Best Agents (`rovo:agent` and `rovo:action`) | Sec. 4 | Manifest has both. Needs a live demo. |
+| Bonus: Best app with Atlassian MCP (`rovo:mcp`) | Sec. 4 | Manifest exposes `query-expert-context`. Not yet called through the Atlassian MCP server. |
+| Bonus: Teamwork Graph | Sec. 4 | Not used. Skip. |
+| Bonus: Marketplace published or submitted | Sec. 4 | Not started. Needs a listing link or review ticket. |
+| Installable by judges through an installation link | Sec. 4 | Not created |
+| Setup instructions complete for a judge's environment | Sec. 4 | README covers the developer path, not the judge path |
+| Public YouTube video under 5 minutes, showing the app working, no third-party marks or copyrighted music | Sec. 4 | Not recorded |
+| English text description, how the project meets the technology requirement, category and bonus write-ups | Sec. 4 | Not written |
+| Original work, solely owned, open-source licences complied with | Sec. 4, 7 | Remove vendor tooling folders and check dependency licences |
+| No Sponsor financial or preferential support | Sec. 4 | Confirm and record |
+| Judging: Technological Implementation, Design, Potential Impact, Innovation, Presentation (equal weight) | Sec. 6 | See section 6 below |
+| Submit by Dec 22, 2026, 12:00 p.m. PT | Sec. 1 | In progress |
+
+## 3. P0: make the demo path work for a judge
+
+Status on 2026-12-04: code complete and covered by unit tests, **not yet run in a live tenant** (see section 5). `npm test` passes 187 of 187, `npm run verify` 50 of 50, and `npm run lint` is clean. `forge lint` was not run because the Forge CLI is not on this machine's PATH. Run it where you are logged in.
+
+- [x] **Add a trigger path that does not need a custom status.** The issue panel now shows "Start handover interview" when an issue has no record and no pending request. It writes the same pending request as the Jira trigger, through the shared builder in `src/domain/capture-request.js` (`trigger: manual-issue-panel`), using the viewing user's own permissions. It never overwrites a record, draft, or existing request (`src/services/capture-requests.js`). Known limit: Jira issue properties have no create-if-missing write, so a trigger and a button press at the same moment can both write. Both write a pending request with no answers, so the result is the same, and the code re-reads after writing.
+- [x] **Tailor the five questions by issue type and compliance label.** `src/domain/interview-profiles.js` holds question sets for ISO 14971, ISO 26262, IEC 62304 and ISO 13485 (matched from labels such as `iso-14971` or `ISO 26262`), issue-type variants for hazard/risk and bug/defect types, and a default. `query-expert-context` returns `interviewProfile` when no record exists. The agent prompt uses it and falls back to the default questions if it is missing or the issue fields cannot be read. The five stored sections are unchanged. Profiles tell the agent not to estimate risk ratings or assign integrity levels.
+- [x] **Offer regulation tags from the issue's compliance label.** The query result includes `interviewProfile.regulationTags` (names from the profile table, never raw label text). The agent suggests them when publishing and passes only the tags the user confirms. There is deliberately no silent backend default, so a tag is never applied without confirmation.
+- [x] **Decide on project-role removal: dropped.** The Forge Jira events reference lists no event for project-role membership changes (only user, project, issue and related events). Remove the role-removal claim from the pitch, README, Devpost description and video. The manual start button and the Handover status trigger cover the handoff moment.
+- [x] **Decide the dependency policy.** Stable releases exist, so `@forge/react` is pinned to `12.6.0` and `@forge/bridge` to `7.4.0` (previously `next` builds). Tests, verify and lint pass with them. `.npmrc` still sets `legacy-peer-deps=true` because a locked Atlaskit package declares React 16.
+- [ ] **Still to do for section 3:**
+  - Run `forge lint`, deploy to development, and open the issue panel and governance page in a tunnel to confirm the UI renders with the stable packages.
+  - Show the matched regulation names in the issue panel so judges see the tailoring without opening Rovo.
+  - Add README text: manual start, tailored questions, and that role removal is not supported.
+  - Confirm in Rovo that the agent follows `interviewProfile` (live check, section 5).
+
+## 4. P0: tests and speed
+
+Status on 2026-12-05: done except the live UI check. `npm test` passes 248 of 248 in 2.9 s (was 156 tests in about 30 s on this machine). `npm run test:isolated` passes 248 of 248 in 18 s. `npm run verify` is 50 of 50 and `npm run lint` is clean.
+
+- [x] **Speed up the suite.** The cost was one Node process per test file (about 1.1 s of start-up each on this machine), not test logic. `npm test` now runs `node --test --test-isolation=none`, which runs every file in one process. Results are identical with concurrency 1. `npm run test:isolated` keeps the one-process-per-file mode, and CI runs both so a test that depends on shared state is caught.
+- [x] **Add coverage with a floor.** `npm run test:coverage` measures `src/` without the frontend and fails below 90% lines, 78% branches, and 84% functions. Baseline: 92.9% lines, 81.8% branches, 86.4% functions. Confirmed the gate fails when the floor is raised above the baseline. Raise the floors when coverage rises; do not lower them.
+- [x] **Test the exported handler wrappers.** `test/services/exported-handlers.test.mjs` calls all eight manifest action handlers with malformed requests (no payload, empty payload, bad, lower-case, numeric and script-containing issue keys, no user). Each must return `{ success: false }` and must not call Jira or Confluence. To make the telemetry wrapper testable, `executeTrackedOperation`, `classifyOperationalResult` and `getOperationalProjectContext` are now exported from `src/index.js` with injectable dependencies. The handler names in the manifest are unchanged.
+- [x] **Test the tracked-operation telemetry.** `test/services/tracked-operations.test.mjs` covers result classification, start/outcome events, no message text in events, rethrown errors, skipped tracking without an issue key, and the deterministic sync operation ID.
+- [x] **Test `src/resolvers/index.js`.** `test/services/resolvers.test.mjs` covers a missing user, malformed project keys, a user who cannot browse the project, a failed permission check, the Jira-context project winning over a client-supplied key, and page-size and cursor handling. The helper passes `accountId` the way Forge does (second argument `principal`), which is how the resolver reads it.
+- [x] **Add a manifest-to-code contract test.** `test/manifest-contract.test.mjs` parses `manifest.yml` and checks: handler exports, unique keys, the agent can call exactly the declared actions, MCP tools are declared and read-only (`GET`), the prompt names every action and no unknown action, the prompt resource resolves, every resource path exists, every declared input is read by backend code, the trigger filter, and the exact scope list. A scope change must now be made on purpose in the test. `js-yaml` is now an explicit dev dependency.
+- [x] **Check the two UI Kit entry files without rendering.** UI Kit cannot render under Node, so `test/frontend-source.test.mjs` reads the source: only `react`, `@forge/react` and `@forge/bridge` imports, only allowed UI Kit components, no browser tags such as `<div>` or `<Table>`, valid `SectionMessage` appearances, and no `innerHTML`, `eval` or `localStorage`. **A real render check still needs `forge tunnel` (section 5).**
+- [x] **Fix the lint script.** The globs are now quoted (`"src/**/*.{js,jsx}"`), so Windows and Linux lint the same 57 files.
+- [x] **Add `npm audit` to CI.** The step runs `npm audit --omit=dev --audit-level=high`. It could not be run here because of a local certificate error, so check the first CI result.
+- [x] **Add tests for the section 3 work.** Interview profiles, capture-request builder, manual start, issue classification, and the query action's profile are covered (31 tests).
+- [x] **Cover the Confluence adapter failure paths.** Added tests for a failed page read, invalid page IDs, version, draft-status and ID guards before any write, a successful update, and a rejected update that must not leak the response body.
+- [ ] **Remaining:**
+  - Run `forge tunnel` and open the issue panel and governance page to confirm they render with the stable `@forge/react 12.6.0`.
+  - Remaining uncovered lines are mostly in `src/index.js` default Forge adapters and rare error branches (86.7% lines). Add tests only where a defect would be costly, such as the default `readIssuePropertyAsUser` error handling.
+
+## 5. P0: live acceptance on a dedicated site
+
+Use `docs/acceptance-runbook.md` as the case list. Preconditions:
+
+- [ ] Create a free Atlassian Cloud developer site (not `<demo-site>`). Enable Jira, Confluence, and Rovo.
+- [ ] Create a synthetic regulated project (for example, a medical-device hazard project), a Confluence space, and four accounts: expert, independent reviewer, project admin, unauthorised user.
+- [ ] Deploy to development, `forge install` on the site, and approve the scopes.
+
+Run and record the results of:
+
+- [ ] Happy path: trigger a handover, interview in Rovo, confirm, capture, publish a Confluence draft, review, revise, preview sync, synchronize.
+- [ ] **MCP path:** connect to the Atlassian MCP server from an external client and call `query-expert-context`. Confirm that it returns data only for issues the caller can view. The "next engineer asks what the previous owner said" scenario in your pitch depends on this call.
+- [ ] Negative paths: non-Handover updates, duplicate triggers, self-review, unauthorised revise and sync, stale versions.
+- [ ] Partial-sync recovery on a disposable issue and page. Confirm the page stays a draft throughout.
+- [ ] Live prompt-injection cases in Rovo (issue and comment text that tries to override confirmation, authorisation, or privacy rules).
+- [ ] Check the Forge KVS event history contains metadata only, never expert answers or evidence text.
+- [ ] Fix defects found, add a regression test for each, and re-run the suite.
+
+## 6. P1: score against the judging criteria
+
+- **Technological Implementation:** The draft/review/revise/sync lifecycle with locks and version checks is a strength. The demo must show more than one path: two issue types producing different questions, plus a rejected stale write.
+- **Design:** Check the issue panel and governance dashboard for empty, loading, error, and no-permission states. Use only UI Kit components.
+- **Potential Impact:** Name a specific audience (quality and regulatory leads in medical device or automotive teams) and cite the auditor question about continuity of competence. Avoid the unsupported claim that no other app solves this.
+- **Innovation:** Lead with the tacit-knowledge capture plus MCP retrieval, not the Confluence page.
+- **Presentation:** Script the video against the end-to-end flow in section 5.
+
+## 7. P0: deploy and prove the installation path
+
+- [ ] Run `forge lint` from the app root, resolve errors, and record the scope-approval output. Freeze scopes (`read:issue.property:jira`, `write:issue.property:jira`, `read:jira-work`, `read:page:confluence`, `write:page:confluence`, `storage:app`). Check each one is still required, because any later change forces a major-version upgrade and a new admin approval.
+- [ ] Deploy to production: `forge deploy --non-interactive -e production`. Never use `--no-verify`.
+- [ ] In the Developer Console, enable sharing, choose Jira and Confluence, and copy the installation link (see [Distribute your apps](https://developer.atlassian.com/platform/forge/distribute-your-apps/#start-sharing-your-app)).
+- [ ] Install through the link on a clean site as a site admin, with no developer-only data. Test a fresh install and an upgrade from 3.0.0, and confirm existing records still read.
+- [ ] Test with a least-privilege user. Confirm clear failures when the user cannot see the issue, project, or space.
+- [ ] Add a **Judge quick start** section at the top of `README.md`: install link, products needed, how to start a handover, which Rovo agent to open, how to find the MCP tool, the Confluence space ID to supply, expected results, and the known limits. Judges follow this document, so keep it under one page.
+- [ ] Run a post-deploy smoke test and record version, environment, products, date, and result.
+
+## 8. P1: Marketplace bonus (optional)
+
+- [ ] Decide by Dec 8 whether to enter. The bonus needs a listing or a link to the Marketplace review ticket. Start the listing only if the install path in section 7 is done, so it cannot delay the main submission.
+- [ ] If you enter: create the Marketplace vendor account and listing draft, add privacy and support links, and submit for review. Put the listing or ticket link in the Devpost form.
+
+## 9. P0: repository and submission package
+
+- [x] `git init` the app folder, first commit, and ignore vendor tooling. Done 2026-12-04: no parent repo existed, so the repo lives in `regulated-handoff-context/` on branch `main` (commit `5c28d37`, 72 files). `.gitignore` excludes `.agents/`, `.claude/`, `.codex/`, `.gemini/`, `.vscode/`, `.mcp.json`, `AGENTS.md`, `.github/skills/`, env and key files, and `coverage/`. `.github/workflows/ci.yml` is tracked. A `.gitattributes` normalizes line endings to LF. Staged content was scanned for tokens and keys with no findings. The history starts today, so it shows the work done in the submission period but not the pre-contest state.
+  - [ ] Add a remote (GitHub or Bitbucket), push, and confirm the first CI run passes, including `npm audit`.
+  - [ ] Keep commits small from here, one change per commit.
+- [ ] Add a `LICENSE` file (package.json says MIT) and check runtime dependency licences.
+- [ ] Record eligibility: entrant type, representative for a team, country, and that the project has no Sponsor funding.
+- [ ] Record the evidence that the project was updated after Oct 27, 2026 (commit history, manifest diff).
+- [ ] Write the Devpost description: problem, audience, features, how it uses Forge, Jira, Confluence, Rovo agent, and `rovo:mcp`, with one short write-up each for Best Agents and Best app with Atlassian MCP.
+- [ ] Record the YouTube video, under 5 minutes, public, with only synthetic data and no third-party marks or copyrighted music. Suggested order: problem (30 s), trigger and tailored interview (90 s), Confluence draft (30 s), MCP query from another client (60 s), review and stale-write rejection (45 s), close (15 s).
+- [ ] Submit the Devpost entry with the installation link, setup instructions, video link, category (Specialized Industries), and bonus selections.
+- [ ] Open the public video, the installation link, and the instructions from a logged-out browser on Dec 21.
+
+## 10. P1: enterprise operations (document, do not build)
+
+- [ ] State the data owner, retention, export, and deletion approach for Jira properties, Confluence drafts, and Forge KVS events. The app has no automatic retention deletion, so say so in the README.
+- [ ] Keep the existing wording that the app is not a compliance certification or evidence-approval system.
+- [ ] Keep the rollback procedure and the last known-good version note.
+
+## 11. Schedule
+
+| Dates | Work |
+| --- | --- |
+| Dec 4–6 | `git init` and first commit; section 3 decisions (trigger path, role removal, dependencies); speed up tests |
+| Dec 7–10 | Implement the tailored questions, regulation tags, and the manual trigger, with tests; handler and resolver tests |
+| Dec 11–14 | Create the developer site; section 5 live acceptance; fix defects |
+| Dec 15–17 | `forge lint`, production deploy, installation link, fresh-install and upgrade tests, judge README; Marketplace decision applied |
+| Dec 18–19 | Record and edit the video; write the Devpost text |
+| Dec 20 | Submit |
+| Dec 21 | Verify every link as a logged-out user; buffer |
+
+## 12. Done when
+
+- `npm test`, `npm run verify`, `npm run lint`, and `forge lint` pass from a clean `npm ci`.
+- A judge-like site can install through the link, start a handover without developer help, and complete capture, Confluence draft, and MCP query.
+- Every claim in the description and video matches behavior you have observed on that site.
+- The Devpost entry is submitted and its links open for a logged-out user.
+

@@ -1,0 +1,361 @@
+modules:
+  trigger:
+    - key: handover-status-trigger
+      function: handoverTriggerFn
+      events:
+        - avi:jira:updated:issue
+      filter:
+        ignoreSelf: true
+  jira:issuePanel:
+    - key: regulated-handoff-context
+      resource: main
+      resolver:
+        function: resolver
+      render: native
+      title: Expert Handover Context
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+
+  jira:projectPage:
+    - key: handover-governance-dashboard
+      resource: governance
+      render: native
+      title: Handover Governance
+
+  rovo:agent:
+    - key: expert-handover-agent
+      name: Expert Handover
+      description: Captures expert knowledge and retrieves regulated handover context.
+      prompt: resource:agent-resource;prompts/expert-handover-agent.txt
+      conversationStarters:
+        - Conduct an expert handover interview for the current Jira issue.
+        - Retrieve the handover context for this Jira issue.
+        - Explain the outstanding risks and mitigations for this issue.
+      actions:
+        - capture-expert-handover
+        - query-expert-context
+        - publish-handover
+        - review-expert-handover
+        - revise-expert-handover
+        - preview-handover-sync
+        - preview-handover-recovery
+        - synchronize-handover-to-confluence
+
+  rovo:mcp:
+    - key: handover-context-mcp
+      name: Handover Context MCP
+      tools:
+        - query-expert-context
+
+  action:
+    - key: capture-expert-handover
+      name: Capture expert handover
+      function: captureFn
+      actionVerb: UPDATE
+      description: >
+        Save structured expert handover responses against a Jira issue.
+        Use only after the expert has provided the information and the user
+        has confirmed the responses. Never invent missing answers.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Jira issue key associated with this handover.
+        decisionRationale:
+          title: Decision rationale
+          type: string
+          required: true
+          description: Why the current design or implementation was chosen.
+        failureRisk:
+          title: Failure and risk
+          type: string
+          required: true
+          description: Known failure modes, hazards, and operational risks.
+        mitigation:
+          title: Mitigation
+          type: string
+          required: true
+          description: Existing mitigation or workaround and its limitations.
+        verificationEvidence:
+          title: Verification evidence
+          type: string
+          required: true
+          description: Tests, measurements, and evidence supporting mitigation.
+        outstandingKnowledge:
+          title: Outstanding knowledge
+          type: string
+          required: true
+          description: What the incoming owner needs to understand.
+        expectedDraftCapturedAt:
+          title: Expected draft timestamp
+          type: string
+          required: false
+          description: >
+            The exact capturedAt timestamp of the draft being promoted.
+            Required when an existing draft is present.
+        confirmationSummary:
+          title: Expert confirmation summary
+          type: string
+          required: true
+          description: >
+            A concise summary of the expert's confirmation of the
+            five handover sections after reviewing the responses.
+
+    - key: query-expert-context
+      name: Query expert context
+      function: queryFn
+      actionVerb: GET
+      description: >
+        Retrieve the stored expert handover record for a Jira issue.
+        Returns expert statements, risks, mitigations, evidence descriptions,
+        outstanding knowledge, author, timestamp, and verification status.
+        When no record exists yet, also returns interviewProfile: five
+        interview questions tailored to the issue type and compliance
+        labels, plus suggested regulation tags.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Jira issue key to retrieve handover context for.
+
+    - key: publish-handover
+      name: Publish handover to Confluence
+      function: publishFn
+      actionVerb: CREATE
+      description: >
+        Create a Confluence draft from an existing Jira handover after the user
+        confirms the destination space. Avoid duplicates when a page is already
+        linked. Keep the page as a draft for human review.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Jira issue containing the captured handover.
+        spaceId:
+          title: Confluence space ID
+          type: string
+          required: true
+          description: Numeric ID of the Confluence space for the draft.
+        regulationTags:
+          title: Regulation tags
+          type: string
+          required: false
+          description: >
+            Optional comma-separated regulation identifiers such as
+            ISO 14971 or ISO 26262. Only use regulations supplied or confirmed
+            by the user.
+    - key: review-expert-handover
+      name: Review expert handover
+      function: reviewFn
+      actionVerb: UPDATE
+      description: >
+        Record an independent review of an existing handover. Only a Jira
+        project administrator other than the original expert may review it.
+        Do not change the expert's sections. Accept or request changes, and
+        assess only evidence actually inspected.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Jira issue containing the expert handover.
+        expectedVersion:
+          title: Expected record version
+          type: integer
+          required: true
+          description: Exact version returned by query-expert-context.
+        decision:
+          title: Review decision
+          type: string
+          required: true
+          description: Use reviewed or changes-requested.
+        reviewComments:
+          title: Review comments
+          type: string
+          required: true
+          description: Review findings, rationale, and any requested changes.
+        evidenceAssessments:
+          title: Evidence assessments JSON
+          type: string
+          required: false
+          description: >
+            JSON array of evidence assessments. Include only references
+            actually inspected by the reviewer. Each item must include
+            section, reference, title, assessment, inspected, and
+            inspectionNotes.
+    - key: revise-expert-handover
+      name: Revise expert handover
+      function: reviseFn
+      actionVerb: UPDATE
+      description: >
+        Revise after review. Only the original expert or a Jira project
+        administrator may revise. Require exact version, reason, five sections,
+        and confirmation. Preserve history; revisions return to pending,
+        unverified review. Do not change Confluence.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Jira issue containing the expert handover.
+        expectedVersion:
+          title: Expected record version
+          type: integer
+          required: true
+          description: Exact current version returned by query-expert-context.
+        revisionReason:
+          title: Revision reason
+          type: string
+          required: true
+          description: Explain why the handover needs to be revised.
+        decisionRationale:
+          title: Decision rationale
+          type: string
+          required: true
+          description: Complete resulting decision rationale section.
+        failureRisk:
+          title: Failure and risk
+          type: string
+          required: true
+          description: Complete resulting failure and risk section.
+        mitigation:
+          title: Mitigation
+          type: string
+          required: true
+          description: Complete resulting mitigation section.
+        verificationEvidence:
+          title: Verification evidence
+          type: string
+          required: true
+          description: Complete resulting verification evidence section.
+        outstandingKnowledge:
+          title: Outstanding knowledge
+          type: string
+          required: true
+          description: Complete resulting outstanding knowledge section.
+        revisionConfirmation:
+          title: Revision confirmation
+          type: string
+          required: true
+          description: >
+            Explicit confirmation that the five resulting sections accurately
+            reflect the expert's revised statements.
+    - key: preview-handover-sync
+      name: Preview Confluence synchronization
+      function: previewSyncFn
+      actionVerb: GET
+      description: >
+        Compare the current Jira expert handover with its linked Confluence
+        draft. Return changed sections, current content, proposed content,
+        and exact Jira and Confluence versions. This action is read-only.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Jira issue containing the expert handover.
+
+    - key: preview-handover-recovery
+      name: Preview handover recovery
+      function: recoveryPreviewFn
+      actionVerb: GET
+      description: >
+        Read-only assessment of incomplete Confluence sync operations for a
+        Jira handover. Compare the Jira record, linked draft, and recent events.
+        Do not change either system. Recovery requires explicit confirmation
+        through the sync action with exact versions.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Jira issue containing the expert handover.
+
+    - key: synchronize-handover-to-confluence
+      name: Synchronize handover to Confluence
+      function: syncFn
+      actionVerb: UPDATE
+      description: >
+        Update a linked Confluence draft after the user confirms the sync
+        preview and exact Jira and page versions. Only the original expert or
+        a Jira project administrator may synchronize. Do not publish or
+        approve the page.
+      inputs:
+        issueKey:
+          title: Jira issue key
+          type: string
+          required: true
+          description: Jira issue containing the expert handover.
+        expectedRecordVersion:
+          title: Expected Jira record version
+          type: integer
+          required: true
+          description: Exact version returned by the latest synchronization preview.
+        expectedConfluenceVersion:
+          title: Expected Confluence version
+          type: integer
+          required: true
+          description: Exact page version returned by the latest synchronization preview.
+        confirmation:
+          title: Human synchronization confirmation
+          type: string
+          required: true
+          description: >
+            Explicit confirmation that the displayed changes may replace
+            the content of the existing Confluence draft.
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: captureFn
+      handler: index.captureExpertHandover
+    - key: queryFn
+      handler: index.queryExpertContext
+    - key: publishFn
+      handler: index.publishHandoverToConfluence
+    - key: handoverTriggerFn
+      handler: index.onIssueUpdated
+    - key: reviewFn
+      handler: index.reviewExpertHandover
+    - key: reviseFn
+      handler: index.reviseExpertHandover
+    - key: previewSyncFn
+      handler: index.previewHandoverSync
+    - key: syncFn
+      handler: index.synchronizeHandoverToConfluence
+    - key: recoveryPreviewFn
+      handler: index.previewHandoverRecovery
+
+resources:
+  - key: main
+    path: src/frontend/index.jsx
+  - key: agent-resource
+    path: resources/agent
+  - key: governance
+    path: src/frontend/governance.jsx
+
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/74a109bc-6542-4346-a1c4-daf829a0de87
+  rovo:
+    tag: handover
+    description: Expert handover capture and context retrieval
+    keywords:
+      - handover
+      - risks
+      - verification
+      - context
+
+permissions:
+  scopes:
+    - read:issue.property:jira
+    - write:issue.property:jira
+    - write:page:confluence
+    - read:jira-work
+    - storage:app
+    - read:page:confluence
