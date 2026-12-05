@@ -71,8 +71,9 @@ Status on 2026-12-04: code complete and covered by unit tests, **not yet run in 
 - [x] **Decide the dependency policy.** Stable releases exist, so `@forge/react` is pinned to `12.6.0` and `@forge/bridge` to `7.4.0` (previously `next` builds). Tests, verify and lint pass with them. `.npmrc` still sets `legacy-peer-deps=true` because a locked Atlaskit package declares React 16.
 - [x] **Show the matched interview profile in the issue panel** (display only, shown before a record exists, never saved). The panel reads only the issue type and labels. If that read fails, the panel still loads.
 - [x] **Add README text:** a "Judge quick start" section, the manual start, the tailored questions, and that role removal is not supported. The quick start is marked as untested until section 5 is done, and the installation link is a placeholder.
+- [x] **`forge lint` run (Forge CLI 16.0.0, 2026-12-05).** It found one error that no local test caught: the `synchronize-handover-to-confluence` action description was exactly 255 characters, and the folded YAML adds a newline. It is shortened, and `forge lint` now reports no issues. `test/manifest-contract.test.mjs` now fails any action description over 254 characters. The `query-expert-context` description was also shortened to keep it readable for the agent.
 - [ ] **Still to do for section 3:**
-  - Run `forge lint`, deploy to development, and open the issue panel and governance page in a tunnel to confirm the UI renders with the stable packages and shows the new profile card.
+  - Deploy to development and open the issue panel and governance page in a tunnel to confirm the UI renders with the stable packages and shows the new profile card.
   - Confirm in Rovo that the agent follows `interviewProfile` (live check, section 5).
 
 ## 4. P0: tests and speed
