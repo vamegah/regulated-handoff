@@ -106,12 +106,10 @@ modules:
       function: queryFn
       actionVerb: GET
       description: >
-        Retrieve the stored expert handover record for a Jira issue.
-        Returns expert statements, risks, mitigations, evidence descriptions,
-        outstanding knowledge, author, timestamp, and verification status.
-        When no record exists yet, also returns interviewProfile: five
-        interview questions tailored to the issue type and compliance
-        labels, plus suggested regulation tags.
+        Retrieve the stored expert handover record for a Jira issue,
+        with author, timestamp and verification status. With no record,
+        returns interviewProfile: five questions tailored to the issue
+        type and labels, plus suggested regulation tags.
       inputs:
         issueKey:
           title: Jira issue key
@@ -279,9 +277,9 @@ modules:
       actionVerb: UPDATE
       description: >
         Update a linked Confluence draft after the user confirms the sync
-        preview and exact Jira and page versions. Only the original expert or
-        a Jira project administrator may synchronize. Do not publish or
-        approve the page.
+        preview with exact Jira and page versions. Only the original expert
+        or a Jira project administrator may synchronize. Never publishes or
+        approves the page.
       inputs:
         issueKey:
           title: Jira issue key

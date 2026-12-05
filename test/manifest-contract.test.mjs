@@ -149,6 +149,21 @@ test('manifest action inputs are read by the backend', () => {
   }
 });
 
+test('action descriptions stay within the Forge limit', () => {
+  // `forge lint` rejects an action description of 255 characters or more once the newline is counted. YAML folded
+  // scalars (">") add a trailing newline, so stay one character under it (a 255-character description failed lint).
+  for (const action of actions) {
+    const length = String(action.description).trim().length;
+
+    assert.ok(length <= 254, `${action.key} description is ${length} characters; keep it at 254 or fewer`);
+
+    for (const [name, input] of Object.entries(action.inputs ?? {})) {
+      const inputLength = String(input.description ?? '').trim().length;
+      assert.ok(inputLength <= 254, `${action.key}.${name} description is ${inputLength} characters`);
+    }
+  }
+});
+
 test('required inputs are documented for the agent', () => {
   for (const action of actions) {
     for (const [name, input] of Object.entries(action.inputs ?? {})) {
