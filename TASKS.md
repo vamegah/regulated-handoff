@@ -4,6 +4,12 @@
 **Review date:** 2026-12-04. **Deadline:** 2026-12-22, 12:00 p.m. Pacific Time (18 days). Target final submission on Dec 20 and keep Dec 21 as a buffer.
 **Sources:** codebase review (`manifest.yml`, `src/`, `test/`, `README.md`, `.github/workflows/ci.yml`) and the [Official Rules](https://codegeist2026.devpost.com/rules).
 
+## Open items
+
+- [ ] **Optional audit fix.** An `overrides` entry for `prosemirror-view` and `markdown-it` could clear the `npm audit` high findings that come through `@forge/bridge 7.4.0` (section 4). It needs a `forge tunnel` check of the issue panel, and it has not been tried. Until then, CI gates audit on critical findings only.
+- [ ] **LICENSE.** No `LICENSE` file exists yet (section 9). It needs the copyright holder's name. `package.json` already declares MIT.
+- [ ] **Live acceptance.** Section 5 is blocked until there is a dedicated developer site with synthetic data and four test accounts.
+
 ## 1. Review summary
 
 ### What is verified (run on 2026-12-04)
