@@ -14,6 +14,11 @@ import { requestJira, view } from '@forge/bridge';
 import { getIssuePanelRecordAccess, saveIssuePanelDraft } from '../services/issue-panel-drafts.js';
 import { readIssueProperty } from '../services/jira-issue-properties.js';
 import { startManualCaptureRequest } from '../services/capture-requests.js';
+import { readIssueClassification } from '../services/issue-classification.js';
+import {
+  describeInterviewProfile,
+  selectInterviewProfile,
+} from '../domain/interview-profiles.js';
 
 // Keep these property keys stable across application versions.
 const PROPERTY_KEY = 'regulated-handoff-context.record.v1';
@@ -69,6 +74,8 @@ const App = () => {
 
   const [existingRecord, setExistingRecord] = useState(null);
   const [pendingCapture, setPendingCapture] = useState(null);
+  // Which question wording Rovo will use for this issue. Display only.
+  const [interviewProfile, setInterviewProfile] = useState(null);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -123,6 +130,23 @@ const App = () => {
 
         setExistingRecord(record);
         setPendingCapture(captureRequest);
+
+        // Show the interview profile only before a record exists. A failure
+        // here must not block the panel, so it is handled separately.
+        if (!record) {
+          try {
+            const classification = await readIssueClassification(
+              currentIssueKey,
+              { requestJira }
+            );
+
+            if (active) {
+              setInterviewProfile(selectInterviewProfile(classification));
+            }
+          } catch (profileError) {
+            console.warn('Interview profile unavailable:', profileError?.message);
+          }
+        }
 
         // Load previously saved answers into the form.
         if (record?.sections) {
@@ -291,6 +315,20 @@ const App = () => {
 
             <Text>
               Detection time: {pendingCapture.requestedAt || 'Not available'}
+            </Text>
+          </Stack>
+        </SectionMessage>
+      ) : null}
+
+      {/* Which question wording Rovo will use, from the issue type and labels */}
+      {interviewProfile && !existingRecord ? (
+        <SectionMessage appearance="information">
+          <Stack space="space.100">
+            <Heading size="small">
+              {describeInterviewProfile(interviewProfile).headline}
+            </Heading>
+            <Text>
+              {describeInterviewProfile(interviewProfile).detail}
             </Text>
           </Stack>
         </SectionMessage>

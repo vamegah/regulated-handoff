@@ -3,6 +3,7 @@ import test from 'node:test';
 
 import {
   classifyIssueKind,
+  describeInterviewProfile,
   matchRegulationProfiles,
   SECTION_KEYS,
   selectInterviewProfile,
@@ -153,4 +154,35 @@ test('returned questions are copies, so callers cannot change the shared default
 
   const second = selectInterviewProfile({});
   assert.equal(second.questions[0].followUps.includes('injected'), false);
+});
+
+test('profile descriptions explain the source of the questions', () => {
+  const regulation = describeInterviewProfile(
+    selectInterviewProfile({ labels: ['ISO-26262'] })
+  );
+  assert.equal(regulation.headline, 'Interview profile: ISO 26262');
+  assert.match(regulation.detail, /ISO-26262/);
+  assert.match(regulation.detail, /Suggested regulation tags/);
+
+  const kind = describeInterviewProfile(
+    selectInterviewProfile({ issueTypeName: 'Hazard' })
+  );
+  assert.match(kind.headline, /hazard issue/);
+  assert.match(kind.detail, /compliance label/);
+
+  const fallback = describeInterviewProfile(selectInterviewProfile({}));
+  assert.match(fallback.headline, /standard questions/);
+  assert.match(fallback.detail, /iso-14971/);
+});
+
+test('describing a missing profile returns empty text', () => {
+  assert.deepEqual(describeInterviewProfile(null), { headline: '', detail: '' });
+});
+
+test('a profile description never repeats raw label text beyond matched labels', () => {
+  const description = describeInterviewProfile(
+    selectInterviewProfile({ labels: ['team-a', 'iso-14971'] })
+  );
+
+  assert.equal(description.detail.includes('team-a'), false);
 });

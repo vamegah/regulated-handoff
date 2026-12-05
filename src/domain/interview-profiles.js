@@ -26,6 +26,36 @@ const SECTION_TITLES = {
   outstandingKnowledge: 'Outstanding knowledge',
 };
 
+// Plain-language summary of a profile for the issue panel, so a user can see
+// which wording the interview will use without opening Rovo.
+export function describeInterviewProfile(profile) {
+  if (!profile) {
+    return { headline: '', detail: '' };
+  }
+
+  if (profile.source === 'compliance-label') {
+    const names = profile.regulationTags.join(', ');
+    const labels = profile.matchedLabels.join(', ');
+
+    return {
+      headline: `Interview profile: ${names}`,
+      detail: `Questions follow the ${profile.regulationTags[0]} profile because of the issue label ${labels}. Suggested regulation tags for the Confluence draft: ${names}.`,
+    };
+  }
+
+  if (profile.source === 'issue-type') {
+    return {
+      headline: `Interview profile: ${profile.issueKind} issue`,
+      detail: 'Questions are adjusted for this issue type. Add a compliance label such as iso-14971 or iso-26262 to use a regulation-specific profile.',
+    };
+  }
+
+  return {
+    headline: 'Interview profile: standard questions',
+    detail: 'No compliance label was found. Add a label such as iso-14971, iso-26262, iec-62304 or iso-13485 to tailor the questions.',
+  };
+}
+
 // Used when neither a compliance label nor an issue type matches.
 const DEFAULT_QUESTIONS = {
   decisionRationale: {

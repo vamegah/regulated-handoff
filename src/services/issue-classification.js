@@ -1,3 +1,13 @@
+// Default URL builder for browser code, where Forge's server-side `route`
+// helper is not available. It percent-encodes every inserted value.
+function encodedPath(strings, ...values) {
+  return strings.reduce(
+    (result, part, index) =>
+      result + part + (index < values.length ? encodeURIComponent(values[index]) : ''),
+    ''
+  );
+}
+
 // Reads only the two Jira fields that decide how the interview is tailored:
 // the issue type name and the labels. Everything else on the issue stays
 // unread, so a prompt-injected description or comment cannot reach the
@@ -6,7 +16,10 @@
 // `requestJira` and `routeBuilder` are injected by the caller. In Forge the
 // caller passes api.asUser().requestJira, so Jira applies the invoking
 // user's permissions.
-export async function readIssueClassification(issueKey, { requestJira, routeBuilder }) {
+export async function readIssueClassification(
+  issueKey,
+  { requestJira, routeBuilder = encodedPath }
+) {
   const response = await requestJira(
     routeBuilder`/rest/api/3/issue/${issueKey}?fields=issuetype,labels`,
     {
