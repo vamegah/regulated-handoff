@@ -15,6 +15,7 @@ import { getIssuePanelRecordAccess, saveIssuePanelDraft } from '../services/issu
 import { readIssueProperty } from '../services/jira-issue-properties.js';
 import { startManualCaptureRequest } from '../services/capture-requests.js';
 import { readIssueClassification } from '../services/issue-classification.js';
+import { readTextInputValue } from '../domain/form-input.js';
 import {
   describeInterviewProfile,
   selectInterviewProfile,
@@ -440,9 +441,14 @@ const App = () => {
             name={field.name}
             value={form[field.name]}
             isDisabled={isRecordLocked || saving}
-            onChange={(value) =>
-              updateField(field.name, value)
-            }
+            onChange={(event) => {
+              // UI Kit sends a change event, not the text. See form-input.js.
+              const text = readTextInputValue(event);
+
+              if (text !== null) {
+                updateField(field.name, text);
+              }
+            }}
             placeholder="Enter the expert's response..."
           />
         </Stack>

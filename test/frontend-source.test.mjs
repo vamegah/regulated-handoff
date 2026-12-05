@@ -123,6 +123,24 @@ test('the issue panel shows the interview profile only through the shared domain
   assert.equal(/interviewProfile[^;]*writeIssueProperty|writeIssueProperty[^;]*interviewProfile/.test(source), false);
 });
 
+test('text inputs read the typed text from the change event', () => {
+  for (const file of FRONTEND_FILES) {
+    const source = read(file);
+    // An onChange that passes its first argument straight to state stores the
+    // event object, which renders as "[object Object]".
+    const uses = [...source.matchAll(/<(TextArea|Textfield)\b[^>]*?onChange=\{([^}]*)/gs)];
+
+    for (const [, component, handler] of uses) {
+      assert.match(
+        source,
+        /readTextInputValue/,
+        `${file}: ${component} must read the text through readTextInputValue`
+      );
+      assert.equal(/\(value\)\s*=>\s*update/.test(handler), false, `${file}: ${component} treats the event as text`);
+    }
+  }
+});
+
 test('frontend files do not use client storage or dangerous HTML', () => {
   for (const file of FRONTEND_FILES) {
     const source = read(file);

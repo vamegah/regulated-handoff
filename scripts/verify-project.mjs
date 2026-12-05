@@ -110,6 +110,7 @@ const sourceFiles = [
   'src/services/capture-requests.js',
   'src/services/issue-classification.js',
   'src/domain/capture-request.js',
+  'src/domain/form-input.js',
   'src/domain/interview-profiles.js',
   'src/resolvers/index.js',
   'src/services/confluence.js',
