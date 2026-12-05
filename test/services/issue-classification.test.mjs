@@ -128,3 +128,14 @@ test('context query omits the profile and skips the field read when a record exi
   assert.equal(result.interviewProfile, null);
   assert.equal(fieldReads, 0);
 });
+
+test('without a route helper the browser builder percent-encodes the issue key', async () => {
+  const jira = jiraReturning({ fields: { issuetype: { name: 'Bug' }, labels: [] } });
+
+  await readIssueClassification('REG-5/../../x?y', { requestJira: jira.requestJira });
+
+  assert.equal(
+    jira.calls[0].path,
+    '/rest/api/3/issue/REG-5%2F..%2F..%2Fx%3Fy?fields=issuetype,labels'
+  );
+});

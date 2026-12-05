@@ -4,10 +4,36 @@ A Forge app that captures expert handover knowledge against Jira issues, support
 
 **Safety boundary:** this app records expert statements and review activity. It does not certify regulatory compliance, approve evidence, publish Confluence pages, or make safety decisions. Confluence pages created or synchronized by the app remain drafts.
 
+## Judge quick start
+
+> Status: the steps below describe the intended judge path. The live acceptance pass on a dedicated site has not been completed yet, and the installation link is created at submission time. Update this section from the tested behavior before submitting.
+
+**Installation link:** _to be added after the production deployment and sharing setup_
+
+**What you need:** a Jira Cloud site and a Confluence Cloud site (same Atlassian organization), site-admin rights to install the app, and Rovo enabled. No custom Jira workflow status is required.
+
+**Try it in about five minutes:**
+
+1. Install the app from the link. Approve the Jira, Confluence and storage permissions.
+2. In a Jira project, create an issue and add a label such as `iso-14971` (medical device risk), `iso-26262` (automotive functional safety), `iec-62304` or `iso-13485`. An issue type of Hazard or Bug also changes the wording. Without a label the app uses standard questions.
+3. Open the issue. In the **Expert Handover Context** panel, the app shows which interview profile applies. Select **Start handover interview**. Moving the issue into a status named `Handover` does the same thing automatically.
+4. Open Rovo, choose the **Expert Handover** agent, and answer its five questions. Confirm the summary when asked. The agent saves the record to the issue.
+5. Ask the agent to create a Confluence draft. Give it a numeric Confluence space ID and accept or change the suggested regulation tags. The page is created as a draft and stays a draft.
+6. As the incoming engineer, ask: "What did the previous owner say about this hazard?" The agent (or an MCP client connected to the Atlassian MCP server) calls `query-expert-context` and returns the stored answers.
+7. As a second project administrator, ask the agent to review the handover. The original expert cannot review their own record.
+
+Use synthetic data only. The app records expert statements; it does not certify compliance or approve evidence.
+
+**Supported compliance labels:** `iso-14971`, `iso-26262`, `iec-62304`, `iso-13485` (case, spaces and edition suffixes such as `ISO 14971:2019` are ignored).
+
+**Not supported:** reacting to a user being removed from a Jira project role. Jira does not send an event for that change, so the handover is started by the button or the `Handover` status.
+
 ## Implemented capabilities
 
-- Jira issue panel for draft capture and handover record visibility.
+- Jira issue panel for draft capture, handover record visibility, the matched interview profile, and a manual **Start handover interview** button.
 - Rovo expert interview and structured capture with explicit confirmation.
+- Interview questions tailored by issue type and compliance label (ISO 14971, ISO 26262, IEC 62304, ISO 13485), with the same five stored sections for every profile.
+- Suggested regulation tags for the Confluence draft taken from the issue's compliance labels and confirmed by the user.
 - Jira status-transition trigger that creates a pending capture request.
 - Controlled promotion from a draft to an expert handover record.
 - Independent human review with evidence assessments.
@@ -28,6 +54,9 @@ A Forge app that captures expert handover knowledge against Jira issues, support
 - `src/services/confluence.js` — Confluence draft API operations and rendering.
 - `src/services/operational-events.js` — append-only operational journal.
 - `src/triggers/issue-updated.js` — Jira Handover transition detection.
+- `src/domain/interview-profiles.js` — interview questions by compliance label and issue type.
+- `src/domain/capture-request.js` and `src/services/capture-requests.js` — the pending interview request, shared by the trigger and the panel button.
+- `src/services/issue-classification.js` — reads only the issue type and labels.
 - `resources/agent/prompts/expert-handover-agent.txt` — Rovo interview, review, revision, publishing, synchronization, and recovery rules.
 
 ## Requirements
@@ -52,12 +81,14 @@ Run the project static verification and lint checks:
 
 ```powershell
 npm test
+npm run test:coverage
+npm run test:isolated
 npm run verify
 npm run lint
 forge lint
 ```
 
-`npm test` runs the isolated domain and service tests without requiring a live Atlassian site.
+`npm test` runs all tests in one process (a few seconds) without requiring a live Atlassian site. `npm run test:coverage` does the same and fails below the coverage floor. `npm run test:isolated` runs one process per test file and is slower. CI runs all three.
 `npm run verify` checks source syntax, manifest resource paths, Forge function exports, Rovo action wiring, and key recovery/pagination safeguards. It is a static project check, not a substitute for Forge validation or live Atlassian integration tests.
 
 The controlled tenant test procedure, synthetic issue/evidence fixtures, expected outcomes, and result log are in [the acceptance runbook](docs/acceptance-runbook.md). The pass is not complete until it has been run on a dedicated non-production Atlassian site.
@@ -130,6 +161,9 @@ After any rollback or forward fix, run the local gates, complete the relevant no
 - Jira issue properties, Confluence pages, and Forge KVS do not share a distributed transaction. Partial completion is surfaced and must be reconciled.
 - KVS mutation locks have a finite TTL. An uncertain operation can retain a lock until expiry; do not bypass it.
 - The dashboard scans a bounded set of Jira issues and reports when its lifecycle scan is incomplete.
+- A handover cannot be started by removing a user from a Jira project role, because Jira sends no event for it. Use the panel button or the `Handover` status.
+- If the panel button and the Jira trigger fire at the same moment, both can write the pending request. Both write the same empty request, so no data is lost.
+- Interview profiles cover four standards and two issue-type groups. Other standards use the standard questions, and the user can still pass any regulation tag when creating the Confluence draft.
 - Operational events store bounded metadata only; do not add expert answers, evidence contents, credentials, or full API request/response bodies to the journal.
 - No automatic retention deletion is configured. Retention duration must be set by the deploying organization.
 

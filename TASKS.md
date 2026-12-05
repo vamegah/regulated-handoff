@@ -69,10 +69,10 @@ Status on 2026-12-04: code complete and covered by unit tests, **not yet run in 
 - [x] **Offer regulation tags from the issue's compliance label.** The query result includes `interviewProfile.regulationTags` (names from the profile table, never raw label text). The agent suggests them when publishing and passes only the tags the user confirms. There is deliberately no silent backend default, so a tag is never applied without confirmation.
 - [x] **Decide on project-role removal: dropped.** The Forge Jira events reference lists no event for project-role membership changes (only user, project, issue and related events). Remove the role-removal claim from the pitch, README, Devpost description and video. The manual start button and the Handover status trigger cover the handoff moment.
 - [x] **Decide the dependency policy.** Stable releases exist, so `@forge/react` is pinned to `12.6.0` and `@forge/bridge` to `7.4.0` (previously `next` builds). Tests, verify and lint pass with them. `.npmrc` still sets `legacy-peer-deps=true` because a locked Atlaskit package declares React 16.
+- [x] **Show the matched interview profile in the issue panel** (display only, shown before a record exists, never saved). The panel reads only the issue type and labels. If that read fails, the panel still loads.
+- [x] **Add README text:** a "Judge quick start" section, the manual start, the tailored questions, and that role removal is not supported. The quick start is marked as untested until section 5 is done, and the installation link is a placeholder.
 - [ ] **Still to do for section 3:**
-  - Run `forge lint`, deploy to development, and open the issue panel and governance page in a tunnel to confirm the UI renders with the stable packages.
-  - Show the matched regulation names in the issue panel so judges see the tailoring without opening Rovo.
-  - Add README text: manual start, tailored questions, and that role removal is not supported.
+  - Run `forge lint`, deploy to development, and open the issue panel and governance page in a tunnel to confirm the UI renders with the stable packages and shows the new profile card.
   - Confirm in Rovo that the agent follows `interviewProfile` (live check, section 5).
 
 ## 4. P0: tests and speed

@@ -113,6 +113,16 @@ test('the issue panel offers the manual interview start and reads its inputs fro
   assert.match(source, /context\?\.extension\?\.issue\?\.id/);
 });
 
+test('the issue panel shows the interview profile only through the shared domain code', () => {
+  const source = read('src/frontend/index.jsx');
+
+  assert.match(source, /selectInterviewProfile/);
+  assert.match(source, /describeInterviewProfile/);
+  assert.match(source, /readIssueClassification\(/);
+  // The profile is display-only, so the panel must not save it.
+  assert.equal(/interviewProfile[^;]*writeIssueProperty|writeIssueProperty[^;]*interviewProfile/.test(source), false);
+});
+
 test('frontend files do not use client storage or dangerous HTML', () => {
   for (const file of FRONTEND_FILES) {
     const source = read(file);
