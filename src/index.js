@@ -27,6 +27,7 @@ import {
   updateHandoverConfluenceDraft,
 } from './services/confluence.js';
 import { selectInterviewProfile } from './domain/interview-profiles.js';
+import { normalizeInvocationContext } from './domain/invocation-context.js';
 import { readIssueClassification } from './services/issue-classification.js';
 import { randomUUID } from 'node:crypto';
 import {
@@ -98,6 +99,8 @@ const REVIEW_LOCK_TTL_MINUTES = 10;
 // Record an independent human review without modifying the expert's
 // original five sections.
 export async function reviewExpertHandoverImpl(payload, context, dependencies = {}) {
+  // Rovo actions pass the user as context.principal.accountId.
+  context = normalizeInvocationContext(context);
   const actor = context?.accountId;
   const storage = dependencies.storage ?? kvs;
   const readProperty = dependencies.readProperty ?? readIssuePropertyAsUser;
@@ -368,6 +371,8 @@ export async function reviewExpertHandoverImpl(payload, context, dependencies = 
 // The revised record always returns to pending-human-review and
 // unverified. This action never updates or publishes Confluence.
 export async function reviseExpertHandoverImpl(payload, context, dependencies = {}) {
+  // Rovo actions pass the user as context.principal.accountId.
+  context = normalizeInvocationContext(context);
   const actor = context?.accountId;
   const storage = dependencies.storage ?? kvs;
   const readProperty = dependencies.readProperty ?? readIssuePropertyAsUser;
@@ -696,6 +701,8 @@ export async function reviseExpertHandoverImpl(payload, context, dependencies = 
 // are applied by Atlassian rather than bypassed by an app-level identity.
 
 export async function captureExpertHandoverImpl(payload, context, dependencies = {}) {
+  // Rovo actions pass the user as context.principal.accountId.
+  context = normalizeInvocationContext(context);
   const LOCK_TTL_MINUTES = 10;
   const CAPTURE_PROPERTY_KEY =
     'regulated-handoff-context.capture.v1';
@@ -1022,6 +1029,8 @@ const HANDOVER_PROPERTY_KEY = 'regulated-handoff-context.record.v1';
 // Confluence page using that same user's permissions.
 
 export async function publishHandoverToConfluenceImpl(payload, context, dependencies = {}) {
+  // Rovo actions pass the user as context.principal.accountId.
+  context = normalizeInvocationContext(context);
   const storage = dependencies.storage ?? kvs;
   const readProperty = dependencies.readProperty ?? readIssuePropertyAsUser;
   const requestJira = dependencies.requestJira ?? (
@@ -1272,6 +1281,8 @@ export async function publishHandoverToConfluenceImpl(payload, context, dependen
 
 
 export async function queryExpertContext(payload, context, dependencies = {}) {
+  // Rovo actions pass the user as context.principal.accountId.
+  context = normalizeInvocationContext(context);
   const readProperty = dependencies.readProperty ?? readIssuePropertyAsUser;
   const logger = dependencies.logger ?? console;
 
@@ -1384,6 +1395,8 @@ async function checkProjectAdminPermission(issueKey, {
 // Reads Jira and the linked Confluence page.
 // This operation never writes to either system.
 export async function previewHandoverSync(payload, context, dependencies = {}) {
+  // Rovo actions pass the user as context.principal.accountId.
+  context = normalizeInvocationContext(context);
   const readProperty = dependencies.readProperty ?? readIssuePropertyAsUser;
   const requestConfluence = dependencies.requestConfluence ?? (
     (...args) => api.asUser().requestConfluence(...args)
@@ -1509,6 +1522,8 @@ export async function previewHandoverSync(payload, context, dependencies = {}) {
 // action remains the only recovery path and still requires explicit human
 // confirmation, exact versions, authorization, and the shared mutation lock.
 export async function previewHandoverRecovery(payload, context, dependencies = {}) {
+  // Rovo actions pass the user as context.principal.accountId.
+  context = normalizeInvocationContext(context);
   const readProperty = dependencies.readProperty ?? readIssuePropertyAsUser;
   const listEvents = dependencies.listEvents ?? listProjectOperationalEvents;
   const logger = dependencies.logger ?? console;
@@ -1687,6 +1702,8 @@ async function recordConfluenceSyncStageDefault({
 // Requires a human confirmation, exact Jira record version,
 // exact Confluence page version, and the shared mutation lock.
 export async function synchronizeHandoverToConfluenceImpl(payload, context, dependencies = {}) {
+  // Rovo actions pass the user as context.principal.accountId.
+  context = normalizeInvocationContext(context);
   const storage = dependencies.storage ?? kvs;
   const readProperty = dependencies.readProperty ?? readIssuePropertyAsUser;
   const requestJira = dependencies.requestJira ?? (
@@ -2422,6 +2439,8 @@ export async function executeTrackedOperation({
   implementation,
 }, dependencies = {}) {
   // Injected in tests; Forge uses the real event store, random IDs and console.
+  // Rovo actions pass the user as context.principal.accountId.
+  context = normalizeInvocationContext(context);
   const recordEvent = dependencies.recordOperationalEvent ?? recordOperationalEvent;
   const idFactory = dependencies.idFactory ?? randomUUID;
   const logger = dependencies.logger ?? console;
