@@ -17,6 +17,10 @@
     "eslint-plugin-react-hooks": "^4.6.0",
     "js-yaml": "^4.3.2"
   },
+  "overrides": {
+    "prosemirror-view": "1.42.9",
+    "markdown-it": "^14.3.3"
+  },
   "dependencies": {
     "@forge/api": "^8.5.1",
     "@forge/bridge": "7.4.0",
