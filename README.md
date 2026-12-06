@@ -167,7 +167,7 @@ After any rollback or forward fix, run the local gates, complete the relevant no
 - If the panel button and the Jira trigger fire at the same moment, both can write the pending request. Both write the same empty request, so no data is lost.
 - Interview profiles cover four standards and two issue-type groups. Other standards use the standard questions, and the user can still pass any regulation tag when creating the Confluence draft.
 - Operational events store bounded metadata only; do not add expert answers, evidence contents, credentials, or full API request/response bodies to the journal.
-- No automatic retention deletion is configured. Retention duration must be set by the deploying organization.
+- No automatic retention deletion is configured. Retention duration must be set by the deploying organization. See [data handling](docs/data-handling.md) for what is stored, where, and how to export or delete it.
 
 ## Support and troubleshooting
 

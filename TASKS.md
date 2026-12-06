@@ -7,7 +7,7 @@
 ## Open items
 
 - [ ] **Optional audit fix.** An `overrides` entry for `prosemirror-view` and `markdown-it` could clear the `npm audit` high findings that come through `@forge/bridge 7.4.0` (section 4). It needs a `forge tunnel` check of the issue panel, and it has not been tried. Until then, CI gates audit on critical findings only.
-- [ ] **LICENSE.** No `LICENSE` file exists yet (section 9). It needs the copyright holder's name. `package.json` already declares MIT.
+- [x] **LICENSE.** Added: MIT, copyright 2026 Victor Amega. It covers this repository's code only.
 - [ ] **Live acceptance.** On the development site (see section 3), the issue panel and the Rovo interview with ISO 14971 questions passed live on version 3.3.0, including capture. The full section 5 run is still open: it needs a dedicated developer site with synthetic data and four test accounts (expert, independent reviewer, project admin, unauthorised user), and the review, revision, Confluence draft, sync, recovery and MCP cases have not been run.
 
 ## 1. Review summary
@@ -148,7 +148,7 @@ Run and record the results of:
 - [x] `git init` the app folder, first commit, and ignore vendor tooling. Done 2026-12-04: no parent repo existed, so the repo lives in `regulated-handoff-context/` on branch `main` (commit `5c28d37`, 72 files). `.gitignore` excludes `.agents/`, `.claude/`, `.codex/`, `.gemini/`, `.vscode/`, `.mcp.json`, `AGENTS.md`, `.github/skills/`, env and key files, and `coverage/`. `.github/workflows/ci.yml` is tracked. A `.gitattributes` normalizes line endings to LF. Staged content was scanned for tokens and keys with no findings. The history starts today, so it shows the work done in the submission period but not the pre-contest state.
   - [x] Remote added and pushed: https://github.com/vamegah/regulated-handoff (public, branch `main`). The history was squashed to one commit before the first push so the demo-site hostname is not in it (replaced by `<demo-site>` in the docs). First CI run: tests, coverage floor, per-file tests, verify and lint passed; the audit step failed and is addressed in section 4.
   - [ ] Keep commits small from here, one change per commit.
-- [ ] Add a `LICENSE` file (package.json says MIT) and check runtime dependency licences.
+- [x] `LICENSE` added (MIT, 2026 Victor Amega). Runtime dependency licences checked from `package-lock.json` (412 packages): 402 are MIT, Apache-2.0, BSD, ISC, BlueOak-1.0.0, 0BSD or Python-2.0. The other 10 are Atlassian's `@forge/*` packages under the [Atlassian Developer Terms](https://developer.atlassian.com/platform/marketplace/atlassian-developer-terms/), which the contest rules require entrants to accept. The repository does not include `node_modules`.
 - [ ] Record eligibility: entrant type, representative for a team, country, and that the project has no Sponsor funding.
 - [ ] Record the evidence that the project was updated after Oct 27, 2026 (commit history, manifest diff).
 - [ ] Write the Devpost description: problem, audience, features, how it uses Forge, Jira, Confluence, Rovo agent, and `rovo:mcp`, with one short write-up each for Best Agents and Best app with Atlassian MCP.
@@ -158,9 +158,9 @@ Run and record the results of:
 
 ## 10. P1: enterprise operations (document, do not build)
 
-- [ ] State the data owner, retention, export, and deletion approach for Jira properties, Confluence drafts, and Forge KVS events. The app has no automatic retention deletion, so say so in the README.
-- [ ] Keep the existing wording that the app is not a compliance certification or evidence-approval system.
-- [ ] Keep the rollback procedure and the last known-good version note.
+- [x] Data owner, retention, export, deletion and incident response: written in [docs/data-handling.md](docs/data-handling.md) and linked from the README. It lists every store (two Jira issue properties, Confluence drafts, Forge storage events and locks, logs), size caps, Forge's uninstall and 21-day recovery rule, and that account IDs are personal data. **Gap found:** operational events have no expiry and no deletion function, so account IDs in them cannot be erased on request while the app is installed. The owner, retention period and incident contact remain the deploying organization's decision.
+- [x] The README and `docs/data-handling.md` both say the app is not a compliance certification, evidence-approval or records-management system.
+- [x] The README keeps the rollback procedure and the last known-good version note.
 
 ## 11. Schedule
 
