@@ -9,6 +9,27 @@ const EVENT_PREFIX = 'handover-ops#';
 const DEFAULT_PAGE_SIZE = 25;
 const MAX_PAGE_SIZE = 100;
 
+// Operational events expire this many days after they are written. They hold
+// account IDs, which are personal data, and the app has no other way to
+// delete them. Forge's maximum TTL is one year, so 365 days always fits.
+// See docs/data-handling.md.
+export const EVENT_RETENTION_DAYS = 365;
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+// Forge deletes expired data up to 48 hours late, and reads in that window
+// can still return it. The feed therefore hides events older than the
+// retention period itself. An event with an unreadable timestamp is kept
+// visible rather than hidden, so nothing disappears by mistake.
+export function isWithinRetention(event, now) {
+    const writtenAt = Date.parse(event?.timestamp);
+
+    if (Number.isNaN(writtenAt)) {
+        return true;
+    }
+
+    return now.getTime() - writtenAt <= EVENT_RETENTION_DAYS * DAY_IN_MS;
+}
+
 const ALLOWED_EVENT_TYPES = [
     'operation-started',
     'operation-succeeded',
@@ -157,9 +178,14 @@ export function createOperationalEventService({
                 details: normalizeDetails(details),
             };
 
-            // FAIL_IF_EXISTS prevents an accidental overwrite of an earlier event.
+            // FAIL_IF_EXISTS prevents an accidental overwrite of an earlier
+            // event. The TTL removes the event after the retention period.
             await storage.set(key, event, {
                 keyPolicy: 'FAIL_IF_EXISTS',
+                ttl: {
+                    value: EVENT_RETENTION_DAYS,
+                    unit: 'DAYS',
+                },
             });
 
             return {
@@ -205,9 +231,11 @@ export function createOperationalEventService({
         }
 
         const page = await query.getMany();
+        const now = clock();
         const events = (page.results || [])
             .map((item) => item.value)
-            .filter(Boolean);
+            .filter(Boolean)
+            .filter((event) => isWithinRetention(event, now));
 
         return {
             projectKey: safeProjectKey,
@@ -216,7 +244,7 @@ export function createOperationalEventService({
             nextCursor: page.nextCursor || null,
             consistency: 'eventually-consistent',
             limit: safeLimit,
-            retrievedAt: clock().toISOString(),
+            retrievedAt: now.toISOString(),
         };
     }
 
