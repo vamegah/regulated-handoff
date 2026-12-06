@@ -363,22 +363,57 @@ export function classifyIssueKind(issueTypeName) {
   return 'general';
 }
 
-// Find regulation profiles whose alias starts the normalized label.
-// Results keep label order and contain each regulation once.
+// Split an alias such as "iso14971" into its body ("iso") and number
+// ("14971"). Every alias in the table has this shape.
+function splitAlias(alias) {
+  const match = /^([a-z]+)(\d+)$/.exec(alias);
+  return match ? { body: match[1], number: match[2] } : null;
+}
+
+// Find regulation profiles named by the issue labels. Results keep label
+// order and contain each regulation once.
+//
+// Two label shapes are recognized:
+//   1. One label holds the whole name: "iso-14971", "ISO14971:2019".
+//   2. The name is split across two labels: "ISO" and "14971". Jira labels
+//      cannot contain spaces, so typing "ISO 14971" in Jira saves exactly
+//      these two labels. Jira may return them in either order.
 export function matchRegulationProfiles(labels) {
-  const list = Array.isArray(labels) ? labels.slice(0, MAX_LABELS) : [];
+  const list = (Array.isArray(labels) ? labels.slice(0, MAX_LABELS) : [])
+    .map((label) => ({ label, normalized: normalizeLabel(label) }))
+    .filter((item) => item.normalized);
   const matches = [];
 
-  for (const label of list) {
-    const normalized = normalizeLabel(label);
-    if (!normalized) continue;
+  const addMatch = (profile, label) => {
+    if (!matches.some((match) => match.profile.id === profile.id)) {
+      matches.push({ profile, label });
+    }
+  };
 
-    const profile = REGULATION_PROFILES.find((candidate) =>
+  for (const { label, normalized } of list) {
+    // Shape 1: a single label that starts with the full alias.
+    const whole = REGULATION_PROFILES.find((candidate) =>
       candidate.aliases.some((alias) => normalized.startsWith(alias))
     );
 
-    if (profile && !matches.some((match) => match.profile.id === profile.id)) {
-      matches.push({ profile, label: String(label) });
+    if (whole) {
+      addMatch(whole, String(label));
+      continue;
+    }
+
+    // Shape 2: this label is the number. Require a separate label that is
+    // exactly the body ("iso", "iec", "en"), so "14971" alone, or "iso" next
+    // to an unrelated number, does not match.
+    for (const candidate of REGULATION_PROFILES) {
+      for (const alias of candidate.aliases) {
+        const parts = splitAlias(alias);
+        if (!parts || !normalized.startsWith(parts.number)) continue;
+
+        const bodyLabel = list.find((item) => item.normalized === parts.body);
+        if (bodyLabel) {
+          addMatch(candidate, `${bodyLabel.label} ${label}`);
+        }
+      }
     }
   }
 

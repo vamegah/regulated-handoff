@@ -65,6 +65,40 @@ test('compliance labels match regardless of case, spacing, and edition suffix', 
   assert.deepEqual(matchRegulationProfiles([null, '', 42]), []);
 });
 
+test('a standard typed with a space in Jira is split into two labels and still matches', () => {
+  // Jira labels cannot contain spaces, so "ISO 14971" is saved as "ISO" and
+  // "14971". This was a live defect: the issue got the default questions.
+  for (const labels of [['ISO', '14971'], ['14971', 'ISO'], ['iso', '14971:2019'], ['team-a', 'ISO', 'urgent', '14971']]) {
+    const profile = selectInterviewProfile({ issueTypeName: 'Task', labels });
+
+    assert.equal(profile.profileId, 'iso-14971', JSON.stringify(labels));
+    assert.deepEqual(profile.regulationTags, ['ISO 14971']);
+    assert.match(profile.questions[1].question, /hazard, hazardous situation, and harm/);
+  }
+
+  assert.equal(selectInterviewProfile({ labels: ['ISO', '26262'] }).profileId, 'iso-26262');
+  assert.equal(selectInterviewProfile({ labels: ['IEC', '62304'] }).profileId, 'iec-62304');
+  assert.equal(selectInterviewProfile({ labels: ['EN', '13485'] }).profileId, 'iso-13485');
+});
+
+test('split labels report both parts as the matched label', () => {
+  const profile = selectInterviewProfile({ labels: ['14971', 'ISO'] });
+
+  assert.deepEqual(profile.matchedLabels, ['ISO 14971']);
+});
+
+test('a number or a body on its own does not match a standard', () => {
+  for (const labels of [['14971'], ['ISO'], ['ISO', '9001'], ['IEC', '14971'], ['isolation', '14971'], ['ISO', '1497']]) {
+    assert.equal(selectInterviewProfile({ labels }).profileId, 'default', JSON.stringify(labels));
+  }
+});
+
+test('one standard written both ways is listed once', () => {
+  const profile = selectInterviewProfile({ labels: ['iso-14971', 'ISO', '14971'] });
+
+  assert.deepEqual(profile.regulationTags, ['ISO 14971']);
+});
+
 test('a medical device hazard asks the failure mode and verification test questions', () => {
   const profile = selectInterviewProfile({
     issueTypeName: 'Hazard',

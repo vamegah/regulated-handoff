@@ -24,7 +24,9 @@ A Forge app that captures expert handover knowledge against Jira issues, support
 
 Use synthetic data only. The app records expert statements; it does not certify compliance or approve evidence.
 
-**Supported compliance labels:** `iso-14971`, `iso-26262`, `iec-62304`, `iso-13485` (case, spaces and edition suffixes such as `ISO 14971:2019` are ignored).
+**Supported compliance labels:** `iso-14971`, `iso-26262`, `iec-62304`, `iso-13485`. Case, hyphens and edition suffixes are ignored (`ISO14971:2019` works). Jira labels cannot contain spaces, so typing `ISO 14971` saves two labels, `ISO` and `14971`; the app recognizes that pair too.
+
+The tailored questions apply only before a handover record exists. Once an issue has a record, use the revision workflow to change it; a new interview on that issue uses the record, not the profile.
 
 **Not supported:** reacting to a user being removed from a Jira project role. Jira does not send an event for that change, so the handover is started by the button or the `Handover` status.
 

@@ -1330,6 +1330,20 @@ export async function queryExpertContext(payload, context, dependencies = {}) {
       }
 
       interviewProfile = selectInterviewProfile(classification);
+
+      // Metadata only, so a wrong profile can be diagnosed from `forge logs`.
+      // Label text and expert answers are never logged.
+      logger.log(
+        'Interview profile selected:',
+        issueKey,
+        interviewProfile.profileId,
+        interviewProfile.source
+      );
+    } else {
+      logger.log(
+        'Interview profile skipped because a handover record exists:',
+        issueKey
+      );
     }
 
     return {
