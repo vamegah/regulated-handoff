@@ -6,8 +6,8 @@
 
 ## Open items
 
-- [ ] **Audit fix: overrides added, live check pending.** `package.json` now overrides `prosemirror-view` to `1.42.9` (from the exact pin `1.41.5` in `@atlaskit/editor-prosemirror`) and `markdown-it` to `^14.3.3`. `npm audit --omit=dev` dropped from 11 findings (9 high) to 2 moderate (`glob` and `minimatch` under `@forge/manifest`). CI gates on high again. `prosemirror-view` moves a minor version past the exact pin, so after deploy confirm the issue panel and governance page still render and save.
-- [ ] **LICENSE.** No `LICENSE` file exists yet (section 9). It needs the copyright holder's name. `package.json` already declares MIT.
+- [x] **Audit fix: overrides added, passed live on 3.6.0 (2026-12-06).** `package.json` now overrides `prosemirror-view` to `1.42.9` (from the exact pin `1.41.5` in `@atlaskit/editor-prosemirror`) and `markdown-it` to `^14.3.3`. `npm audit --omit=dev` dropped from 11 findings (9 high) to 2 moderate (`glob` and `minimatch` under `@forge/manifest`). CI gates on high again. `prosemirror-view` moves a minor version past the exact pin, so it needed a live check. After deploy the project owner confirmed the issue panel renders and accepts typing, the **Handover Governance** page renders, and the Rovo query works. `forge logs` shows no errors after the deploy.
+- [x] **LICENSE.** Added: MIT, copyright 2026 Victor Amega. It covers this repository's code only.
 - [ ] **Live acceptance.** On the development site (see section 3), the issue panel and the Rovo interview with ISO 14971 questions passed live on version 3.3.0, including capture. The full section 5 run is still open: it needs a dedicated developer site with synthetic data and four test accounts (expert, independent reviewer, project admin, unauthorised user), and the review, revision, Confluence draft, sync, recovery and MCP cases have not been run.
 
 ## 1. Review summary
@@ -81,7 +81,7 @@ Status on 2026-12-04: code complete and covered by unit tests, **not yet run in 
 - **Known behavior, not a defect:** the profile is only computed when the issue has no handover record. CLSD-6 already has one, so a new interview there uses the stored record, not the profile. Test tailoring on a fresh issue.
 - [x] **Confluence draft: passed live (2026-12-05, reported by the project owner).** `forge logs` shows no errors or partial-success warnings after the capture. The publish action logs nothing on success, so the draft status and the ISO 14971 tag on the page were not confirmed from logs.
 - **History of that check:** it first failed live, and the fix is PR #5. The agent replied that it could not identify the user. `forge logs` showed 11 `queryExpertContext` failures with "Unable to identify the invoking Atlassian user" (02:32 to 03:25 UTC). Forge passes the user to Rovo actions as `context.principal.accountId`, and the handlers read `context.accountId`, which only UI resolvers set. So no Rovo action has worked live yet, and the tailored questions have not been seen in Rovo. An earlier report that the interview worked was wrong: the agent cannot have received the interview profile. Retest after PR #5 is deployed: the agent's wording for an `iso-14971` issue, one question at a time, no risk ratings, and a successful save.
-- [ ] **Still to do for section 3:** open the governance page (`jira:projectPage`) on a live project and confirm it renders. Test on a team-managed and a company-managed project, because it is not known whether both show Forge project pages.
+- [x] **Governance page renders live (3.6.0, CLSD project, 2026-12-06).** Confirmed by the project owner. Not yet checked: whether it also renders on the other Jira project type (team-managed vs company-managed); the CLSD project type was not recorded.
 
 ## 4. P0: tests and speed
 
@@ -148,7 +148,7 @@ Run and record the results of:
 - [x] `git init` the app folder, first commit, and ignore vendor tooling. Done 2026-12-04: no parent repo existed, so the repo lives in `regulated-handoff-context/` on branch `main` (commit `5c28d37`, 72 files). `.gitignore` excludes `.agents/`, `.claude/`, `.codex/`, `.gemini/`, `.vscode/`, `.mcp.json`, `AGENTS.md`, `.github/skills/`, env and key files, and `coverage/`. `.github/workflows/ci.yml` is tracked. A `.gitattributes` normalizes line endings to LF. Staged content was scanned for tokens and keys with no findings. The history starts today, so it shows the work done in the submission period but not the pre-contest state.
   - [x] Remote added and pushed: https://github.com/vamegah/regulated-handoff (public, branch `main`). The history was squashed to one commit before the first push so the demo-site hostname is not in it (replaced by `<demo-site>` in the docs). First CI run: tests, coverage floor, per-file tests, verify and lint passed; the audit step failed and is addressed in section 4.
   - [ ] Keep commits small from here, one change per commit.
-- [ ] Add a `LICENSE` file (package.json says MIT) and check runtime dependency licences.
+- [x] `LICENSE` added (MIT, 2026 Victor Amega). Runtime dependency licences checked from `package-lock.json` (412 packages): 402 are MIT, Apache-2.0, BSD, ISC, BlueOak-1.0.0, 0BSD or Python-2.0. The other 10 are Atlassian's `@forge/*` packages under the [Atlassian Developer Terms](https://developer.atlassian.com/platform/marketplace/atlassian-developer-terms/), which the contest rules require entrants to accept. The repository does not include `node_modules`.
 - [ ] Record eligibility: entrant type, representative for a team, country, and that the project has no Sponsor funding.
 - [ ] Record the evidence that the project was updated after Oct 27, 2026 (commit history, manifest diff).
 - [ ] Write the Devpost description: problem, audience, features, how it uses Forge, Jira, Confluence, Rovo agent, and `rovo:mcp`, with one short write-up each for Best Agents and Best app with Atlassian MCP.
@@ -158,9 +158,9 @@ Run and record the results of:
 
 ## 10. P1: enterprise operations (document, do not build)
 
-- [ ] State the data owner, retention, export, and deletion approach for Jira properties, Confluence drafts, and Forge KVS events. The app has no automatic retention deletion, so say so in the README.
-- [ ] Keep the existing wording that the app is not a compliance certification or evidence-approval system.
-- [ ] Keep the rollback procedure and the last known-good version note.
+- [x] Data owner, retention, export, deletion and incident response: written in [docs/data-handling.md](docs/data-handling.md) and linked from the README. It lists every store (two Jira issue properties, Confluence drafts, Forge storage events and locks, logs), size caps, Forge's uninstall and 21-day recovery rule, and that account IDs are personal data. **Gap found:** operational events have no expiry and no deletion function, so account IDs in them cannot be erased on request while the app is installed. The owner, retention period and incident contact remain the deploying organization's decision.
+- [x] The README and `docs/data-handling.md` both say the app is not a compliance certification, evidence-approval or records-management system.
+- [x] The README keeps the rollback procedure and the last known-good version note.
 
 ## 11. Schedule
 
