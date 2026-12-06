@@ -9,7 +9,7 @@ This page lists what the app stores, where, for how long, and how to export or d
 | Handover record | Jira issue property `regulated-handoff-context.record.v1` on each issue | The five expert sections, author and reviewer account IDs, timestamps, review decision and comments, evidence assessments, up to 10 revision snapshots, a link to the Confluence draft, and an audit list | 4,000 characters per section, 12,000 for all five, 28,000 bytes per record, last 50 audit entries |
 | Interview request | Jira issue property `regulated-handoff-context.capture.v1` | Status, who started it, when, and how (status change or panel button). No answers | One per issue |
 | Confluence draft | A draft page in the space the user chooses | A copy of the five sections, the regulation tags and a notice that the page is unapproved | Created and updated as a draft only. The app never publishes it |
-| Operational events | Forge key-value storage, keys starting `handover-ops#<project>#` | Operation name, outcome, actor account ID, timestamp, record version, and an allowlist of technical fields such as an error code or HTTP status. No answers, evidence text, credentials, or request and response bodies | No expiry |
+| Operational events | Forge key-value storage, keys starting `handover-ops#<project>#` | Operation name, outcome, actor account ID, timestamp, record version, and an allowlist of technical fields such as an error code or HTTP status. No answers, evidence text, credentials, or request and response bodies | Expire 365 days after they are written |
 | Mutation locks | Forge key-value storage | Issue key, actor and start time | Expire after 10 minutes |
 | Logs | Forge logs (`forge logs`) | Operation names, issue keys, profile IDs, error messages, and the text of Jira and Confluence error responses on some failures. The app does not log answers or label text | Forge's log retention |
 
@@ -23,10 +23,10 @@ Account IDs are personal data. They appear in the record, the interview request,
 
 ## Retention
 
-The app deletes nothing automatically, apart from lock expiry.
+The app deletes only two things automatically: mutation locks after 10 minutes, and operational events 365 days after each is written. It deletes no Jira or Confluence data.
 
 - **Jira properties and Confluence drafts** stay until someone deletes them or deletes the issue or page. They are product data, not Forge storage, so Forge's uninstall rules do not cover them. Do not assume that uninstalling the app removes them.
-- **Operational events** stay in Forge storage while the app is installed. After the app is uninstalled, Forge soft-deletes hosted storage and keeps it for the retention period in Atlassian's data policy. A reinstall does not restore it automatically; a recovery request must be raised within 21 days of uninstalling. See [Data recovery for apps with hosted storage](https://developer.atlassian.com/platform/forge/storage-reference/#data-recovery).
+- **Operational events** expire 365 days after they are written (Forge's maximum is one year). Forge removes expired data up to 48 hours late, so the **Handover Governance** page also hides events older than 365 days. Events written before version 3.8.0 of the app have no expiry and stay until the app is uninstalled; the page hides them once they are over 365 days old, but they are still stored. After the app is uninstalled, Forge soft-deletes hosted storage and keeps it for the retention period in Atlassian's data policy. A reinstall does not restore it automatically; a recovery request must be raised within 21 days of uninstalling. See [Data recovery for apps with hosted storage](https://developer.atlassian.com/platform/forge/storage-reference/#data-recovery).
 
 The deploying organization must set its own retention period and delete records when it ends.
 
@@ -40,7 +40,7 @@ The deploying organization must set its own retention period and delete records 
 
 - **Handover record or interview request:** `DELETE /rest/api/3/issue/{issueKey}/properties/{propertyKey}`, run as a user with edit rights on the issue. Deleting the issue also deletes its properties.
 - **Confluence draft:** delete the page in Confluence.
-- **Operational events:** no deletion function exists. Uninstalling removes them as described in Retention. Add a deletion function before using the app where account IDs in events must be erasable on request.
+- **Operational events:** they expire 365 days after they are written. There is no function to delete one sooner, so an account ID in an event cannot be erased on request before then. Events written before version 3.8.0 have no expiry; uninstalling removes them as described in Retention.
 
 ## Incident response
 

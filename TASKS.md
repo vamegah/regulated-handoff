@@ -157,7 +157,7 @@ Run and record the results of:
 
 ## 10. P1: enterprise operations (document, do not build)
 
-- [x] Data owner, retention, export, deletion and incident response: written in [docs/data-handling.md](docs/data-handling.md) and linked from the README. It lists every store (two Jira issue properties, Confluence drafts, Forge storage events and locks, logs), size caps, Forge's uninstall and 21-day recovery rule, and that account IDs are personal data. **Gap found:** operational events have no expiry and no deletion function, so account IDs in them cannot be erased on request while the app is installed. The owner, retention period and incident contact remain the deploying organization's decision.
+- [x] Data owner, retention, export, deletion and incident response: written in [docs/data-handling.md](docs/data-handling.md) and linked from the README. It lists every store (two Jira issue properties, Confluence drafts, Forge storage events and locks, logs), size caps, Forge's uninstall and 21-day recovery rule, and that account IDs are personal data. **Event retention (decided 2026-12-06):** operational events now expire 365 days after they are written (Forge's maximum TTL is one year), and the governance page hides older events because Forge deletes expired data up to 48 hours late. Events written before version 3.8.0 have no expiry. There is still no way to delete one event sooner. The owner, retention period and incident contact remain the deploying organization's decision.
 - [x] The README and `docs/data-handling.md` both say the app is not a compliance certification, evidence-approval or records-management system.
 - [x] The README keeps the rollback procedure and the last known-good version note.
 

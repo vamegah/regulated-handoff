@@ -3,6 +3,8 @@ import test from 'node:test';
 
 import {
   createOperationalEventService,
+  EVENT_RETENTION_DAYS,
+  isWithinRetention,
   validateProjectKey,
 } from '../../src/services/operational-events.js';
 
@@ -123,7 +125,10 @@ test('recordOperationalEvent writes immutable, allowlisted metadata', async () =
 
   const saved = storage.entries[0];
   assert.match(saved.key, /^handover-ops#REG#/);
-  assert.deepEqual(saved.options, { keyPolicy: 'FAIL_IF_EXISTS' });
+  assert.deepEqual(saved.options, {
+    keyPolicy: 'FAIL_IF_EXISTS',
+    ttl: { value: 365, unit: 'DAYS' },
+  });
   assert.deepEqual(saved.value.details, {
     stage: 'jira-metadata-update',
     retryable: true,
@@ -204,4 +209,59 @@ test('listProjectOperationalEvents clamps page size and ignores empty cursors', 
   const large = await service.listProjectOperationalEvents('REG', { limit: 500 });
   assert.equal(large.limit, 100);
   assert.equal(storage.queryState.limit, 100);
+});
+
+// ---- Retention ----
+
+const NOW = new Date('2026-12-04T12:00:00.000Z');
+
+function storedEvent(key, timestamp) {
+  return {
+    key: `handover-ops#REG#${key}`,
+    value: { eventId: key, projectKey: 'REG', timestamp },
+  };
+}
+
+test('events are kept for 365 days, within Forge\'s one-year TTL limit', () => {
+  assert.equal(EVENT_RETENTION_DAYS, 365);
+  assert.ok(EVENT_RETENTION_DAYS <= 365, 'Forge rejects a TTL longer than one year');
+});
+
+test('every event is written with the retention TTL', async () => {
+  const { storage, service } = makeService();
+
+  await service.recordOperationalEvent(eventInput({ eventType: 'operation-started', outcome: 'started' }));
+
+  assert.deepEqual(storage.entries[0].options.ttl, { value: 365, unit: 'DAYS' });
+});
+
+test('the retention window ends exactly 365 days after the event', () => {
+  const day = 24 * 60 * 60 * 1000;
+
+  assert.equal(isWithinRetention({ timestamp: new Date(NOW - 365 * day).toISOString() }, NOW), true);
+  assert.equal(isWithinRetention({ timestamp: new Date(NOW - 365 * day - 1000).toISOString() }, NOW), false);
+  assert.equal(isWithinRetention({ timestamp: NOW.toISOString() }, NOW), true);
+});
+
+test('an event with an unreadable timestamp stays visible', () => {
+  for (const timestamp of [undefined, '', 'not a date']) {
+    assert.equal(isWithinRetention({ timestamp }, NOW), true, String(timestamp));
+  }
+});
+
+test('the feed hides events Forge has not yet deleted after they expired', async () => {
+  // Forge deletes expired data up to 48 hours late, so an expired event can
+  // still be returned by a query.
+  const storage = createFakeStorage([
+    storedEvent('1-recent', '2026-12-01T00:00:00.000Z'),
+    storedEvent('2-last-day', '2025-12-05T00:00:00.000Z'),
+    storedEvent('3-expired', '2025-12-03T00:00:00.000Z'),
+    storedEvent('4-legacy-no-ttl', '2024-06-01T00:00:00.000Z'),
+  ]);
+  const { service } = makeService(storage);
+
+  const page = await service.listProjectOperationalEvents('REG');
+
+  assert.deepEqual(page.events.map((event) => event.eventId), ['1-recent', '2-last-day']);
+  assert.equal(page.retrievedAt, NOW.toISOString());
 });
