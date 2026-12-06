@@ -17,6 +17,10 @@ import { startManualCaptureRequest } from '../services/capture-requests.js';
 import { readIssueClassification } from '../services/issue-classification.js';
 import { readTextInputValue } from '../domain/form-input.js';
 import {
+  describeExpertRecord,
+  describePendingRequest,
+} from '../domain/panel-view.js';
+import {
   describeInterviewProfile,
   selectInterviewProfile,
 } from '../domain/interview-profiles.js';
@@ -79,6 +83,10 @@ const App = () => {
   const [interviewProfile, setInterviewProfile] = useState(null);
 
   const [loading, setLoading] = useState(true);
+  // True when the issue or its handover data could not be read. The panel
+  // then shows only the error: an empty form would look like "no handover
+  // yet" when a record may exist that the user cannot see.
+  const [loadFailed, setLoadFailed] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const [message, setMessage] = useState('');
@@ -158,6 +166,7 @@ const App = () => {
         }
       } catch (err) {
         if (active) {
+          setLoadFailed(true);
           setError(
             err.message ||
             'An unexpected error occurred while loading handover context.'
@@ -283,6 +292,30 @@ const App = () => {
     );
   }
 
+  // Fail closed: show the error only, with no form and no buttons.
+  if (loadFailed) {
+    return (
+      <Stack space="space.200">
+        <Heading size="large">
+          Expert Handover Context
+        </Heading>
+
+        <SectionMessage appearance="error">
+          <Stack space="space.100">
+            <Text>{error}</Text>
+            <Text>
+              The handover data could not be read, so editing is disabled.
+              Check that you can view this issue, then reload the page.
+            </Text>
+          </Stack>
+        </SectionMessage>
+      </Stack>
+    );
+  }
+
+  const pending = describePendingRequest(pendingCapture);
+  const recordSummary = describeExpertRecord(existingRecord);
+
   return (
     <Stack space="space.300">
       <Heading size="large">
@@ -296,26 +329,20 @@ const App = () => {
 
       <Text>Jira issue: {issueKey}</Text>
 
-      {/* Automated Jira transition notification */}
+      {/* Pending interview, from the Handover status or the panel button */}
       {captureIsPending && !hasExpertRecord ? (
         <SectionMessage appearance="warning">
           <Stack space="space.100">
             <Heading size="medium">
-              Expert handover interview pending
+              {pending.heading}
             </Heading>
 
-            <Text>
-              Jira detected that this issue entered the Handover
-              workflow. An expert knowledge interview is required.
-            </Text>
+            <Text>{pending.reason}</Text>
+
+            <Text>{pending.nextStep}</Text>
 
             <Text>
-              Open Rovo and select the Expert Handover agent to
-              begin the five-section interview.
-            </Text>
-
-            <Text>
-              Detection time: {pendingCapture.requestedAt || 'Not available'}
+              {pending.timeLabel}: {pending.time}
             </Text>
           </Stack>
         </SectionMessage>
@@ -374,14 +401,22 @@ const App = () => {
               to prevent accidental modification.
             </Text>
 
+            <Text>Record version: {recordSummary.version}</Text>
+
+            <Text>Review: {recordSummary.reviewStatus}</Text>
+
+            <Text>Evidence: {recordSummary.verificationStatus}</Text>
+
+            <Text>Captured: {recordSummary.capturedAt}</Text>
+
             <Text>
-              Verification status:{' '}
-              {existingRecord.verificationStatus || 'Not specified'}
+              Confluence draft:{' '}
+              {recordSummary.hasConfluenceDraft ? 'Linked' : 'Not created yet'}
             </Text>
 
             <Text>
-              Captured at:{' '}
-              {existingRecord.capturedAt || 'Not available'}
+              To review, revise or update the Confluence draft, ask the
+              Expert Handover agent in Rovo.
             </Text>
           </Stack>
         </SectionMessage>

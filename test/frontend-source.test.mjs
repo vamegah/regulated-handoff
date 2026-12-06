@@ -141,6 +141,33 @@ test('text inputs read the typed text from the change event', () => {
   }
 });
 
+test('the issue panel fails closed when its data cannot be read', () => {
+  const source = read('src/frontend/index.jsx');
+
+  // The load error must set loadFailed, and the loadFailed view must return
+  // before the form, so a read error never shows an empty editable form.
+  assert.match(source, /catch \(err\) \{\s*if \(active\) \{\s*setLoadFailed\(true\)/);
+
+  const failedView = source.indexOf('if (loadFailed) {');
+  const firstTextArea = source.indexOf('<TextArea');
+  const startButton = source.indexOf('Start handover interview');
+
+  assert.ok(failedView > 0, 'the panel needs a loadFailed view');
+  assert.ok(failedView < firstTextArea, 'the loadFailed view must return before the form');
+  assert.ok(failedView < startButton, 'the loadFailed view must return before the Start button');
+
+  const failedBlock = source.slice(failedView, source.indexOf('const pending =', failedView));
+  assert.doesNotMatch(failedBlock, /<TextArea|<Button/);
+});
+
+test('the issue panel takes its pending-request wording from the shared module', () => {
+  const source = read('src/frontend/index.jsx');
+
+  assert.match(source, /describePendingRequest\(pendingCapture\)/);
+  // The old hard-coded sentence was wrong after the panel button was used.
+  assert.doesNotMatch(source, /Jira detected that this issue entered the Handover\s+workflow/);
+});
+
 test('frontend files do not use client storage or dangerous HTML', () => {
   for (const file of FRONTEND_FILES) {
     const source = read(file);
