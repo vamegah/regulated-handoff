@@ -28,9 +28,13 @@ export async function readIssueClassification(
   );
 
   if (!response.ok) {
-    throw new Error(
+    const error = new Error(
       `Unable to read issue type and labels. HTTP ${response.status}.`
     );
+    // Callers use the status to tell "issue not found" (404) apart from
+    // other failures.
+    error.status = response.status;
+    throw error;
   }
 
   const issue = await response.json();

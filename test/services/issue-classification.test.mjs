@@ -108,6 +108,61 @@ test('context query falls back to default questions when issue fields cannot be 
   assert.equal(warnings.length, 1);
 });
 
+test('issue classification errors carry the HTTP status', async () => {
+  await assert.rejects(
+    () => readIssueClassification('REG-5', {
+      requestJira: jiraReturning(null, { ok: false, status: 404 }).requestJira,
+      routeBuilder,
+    }),
+    (error) => error.status === 404 && /HTTP 404/.test(error.message)
+  );
+});
+
+test('context query reports a missing or hidden issue instead of default questions', async () => {
+  // Jira answers 404 for missing issue properties too, so the record reads
+  // return null and only the issue read reveals that the issue is missing.
+  // This was seen live: a 404 fell back to defaults and looked like success.
+  const warnings = [];
+  const notFound = Object.assign(new Error('Unable to read issue type and labels. HTTP 404.'), { status: 404 });
+
+  const result = await queryExpertContext(
+    { issueKey: 'CLSD-999' },
+    { principal: { accountId: 'expert-1' } },
+    {
+      logger: { ...quietLogger, warn: (...args) => warnings.push(args) },
+      readProperty: async () => null,
+      readIssueClassification: async () => { throw notFound; },
+    }
+  );
+
+  assert.equal(result.success, false);
+  assert.equal(result.issueNotFound, true);
+  assert.equal(result.issueKey, 'CLSD-999');
+  assert.match(result.message, /CLSD-999 was not found/);
+  assert.equal('interviewProfile' in result, false);
+  assert.equal(result.captureRequired, undefined);
+  assert.deepEqual(warnings[0], ['Issue not found or not visible to the user:', 'CLSD-999']);
+});
+
+test('other issue read failures still fall back to default questions and name the issue', async () => {
+  const warnings = [];
+  const outage = Object.assign(new Error('Unable to read issue type and labels. HTTP 503.'), { status: 503 });
+
+  const result = await queryExpertContext(
+    { issueKey: 'REG-5' },
+    { accountId: 'expert-1' },
+    {
+      logger: { ...quietLogger, warn: (...args) => warnings.push(args) },
+      readProperty: async () => null,
+      readIssueClassification: async () => { throw outage; },
+    }
+  );
+
+  assert.equal(result.success, true);
+  assert.equal(result.interviewProfile.profileId, 'default');
+  assert.equal(warnings[0][1], 'REG-5');
+});
+
 test('context query omits the profile and skips the field read when a record exists', async () => {
   let fieldReads = 0;
   const result = await queryExpertContext(
