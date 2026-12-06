@@ -1306,9 +1306,7 @@ export async function queryExpertContext(payload, context, dependencies = {}) {
       )
     );
 
-    // Tailor the interview questions only when no record exists yet. If the
-    // issue fields cannot be read, fall back to the default questions so the
-    // interview can still proceed.
+    // Tailor the interview questions only when no record exists yet.
     let interviewProfile = null;
 
     if (!hasHandover) {
@@ -1323,8 +1321,28 @@ export async function queryExpertContext(payload, context, dependencies = {}) {
         );
         classification = await readClassification(issueKey);
       } catch (classificationError) {
+        // Jira also answers 404 for a missing issue property, so the record
+        // reads above cannot tell a missing issue from an issue with no
+        // handover. The issue read can: 404 means the issue does not exist
+        // or the user cannot see it. Stop here instead of starting an
+        // interview that could never be saved.
+        if (classificationError?.status === 404) {
+          logger.warn('Issue not found or not visible to the user:', issueKey);
+
+          return {
+            success: false,
+            issueNotFound: true,
+            issueKey,
+            message:
+              `Jira issue ${issueKey} was not found, or you do not have permission to view it. Check the issue key before starting a handover interview.`,
+          };
+        }
+
+        // Any other failure (for example a Jira outage) falls back to the
+        // default questions so the interview can still proceed.
         logger.warn(
           'Interview profile fell back to defaults:',
+          issueKey,
           classificationError?.message
         );
       }

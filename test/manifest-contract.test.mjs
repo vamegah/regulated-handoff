@@ -111,6 +111,15 @@ test('the agent prompt only names actions that exist', () => {
   }
 });
 
+test('the agent prompt handles every flag the query action returns', () => {
+  // The agent only reacts to flags the prompt names. A flag the backend
+  // returns but the prompt ignores is silently treated as success.
+  for (const flag of ['captureRequired', 'hasHandover', 'interviewProfile', 'issueNotFound']) {
+    assert.ok(prompt.includes(flag), `prompt never mentions ${flag}`);
+  }
+  assert.match(prompt, /Never guess an issue key/);
+});
+
 test('the agent prompt resource resolves to a file', () => {
   const agent = modules['rovo:agent'][0];
   const match = /^resource:([^;]+);(.+)$/.exec(agent.prompt);
