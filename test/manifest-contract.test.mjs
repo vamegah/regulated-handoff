@@ -31,6 +31,10 @@ const backendSource = listJsFiles(path.join(root, 'src'))
   .join('\n');
 
 const actions = modules.action;
+
+// Every UI Kit module type in the manifest. A new one must be added here so
+// its resource and resolver are checked.
+const UI_MODULE_TYPES = ['jira:issuePanel', 'jira:projectPage', 'jira:issueContext'];
 const actionKeys = actions.map((action) => action.key);
 const functionByKey = new Map(modules.function.map((fn) => [fn.key, fn]));
 
@@ -138,8 +142,8 @@ test('every declared resource path exists and every module resource is declared'
     assert.ok(fs.existsSync(path.join(root, resource.path)), `${resource.path} is missing`);
   }
 
-  for (const moduleType of ['jira:issuePanel', 'jira:projectPage']) {
-    for (const item of modules[moduleType]) {
+  for (const moduleType of UI_MODULE_TYPES) {
+    for (const item of modules[moduleType] ?? []) {
       assert.ok(resourceKeys.has(item.resource), `${item.key} uses undeclared resource ${item.resource}`);
     }
   }
@@ -178,6 +182,45 @@ test('required inputs are documented for the agent', () => {
     for (const [name, input] of Object.entries(action.inputs ?? {})) {
       assert.ok(String(input.description ?? '').trim().length > 10, `${action.key}.${name} needs a description`);
       assert.ok(['string', 'integer'].includes(input.type), `${action.key}.${name} has an unexpected type`);
+    }
+  }
+});
+
+test('every UI module whose page calls invoke() has a resolver', () => {
+  // The governance page called invoke() without a resolver on its module, so
+  // the operational event feed always showed as unavailable on the live site.
+  const resourcePath = new Map(manifest.resources.map((item) => [item.key, item.path]));
+
+  for (const moduleType of UI_MODULE_TYPES) {
+    for (const item of modules[moduleType] ?? []) {
+      const source = fs.readFileSync(path.join(root, resourcePath.get(item.resource)), 'utf8');
+
+      if (/\binvoke\(/.test(source)) {
+        assert.ok(item.resolver?.function, `${item.key} calls invoke() but has no resolver`);
+        assert.ok(functionByKey.has(item.resolver.function), `${item.key} resolver function is unknown`);
+      }
+    }
+  }
+});
+
+test('the Rovo buttons open the agent declared in the manifest', async () => {
+  const { ROVO_AGENT } = await import('../src/domain/panel-view.js');
+  const agent = modules['rovo:agent'][0];
+
+  // rovo.open needs both the key and the name to find the Forge agent.
+  assert.equal(ROVO_AGENT.key, agent.key);
+  assert.equal(ROVO_AGENT.name, agent.name);
+});
+
+test('every resolver function a page invokes is defined by the resolver', () => {
+  const resolverSource = fs.readFileSync(path.join(root, 'src/resolvers/index.js'), 'utf8');
+  const defined = new Set([...resolverSource.matchAll(/resolver\.define\(\s*'([^']+)'/g)].map((match) => match[1]));
+
+  for (const file of ['src/frontend/index.jsx', 'src/frontend/governance.jsx']) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+
+    for (const [, key] of source.matchAll(/invoke\(\s*'([^']+)'/g)) {
+      assert.ok(defined.has(key), `${file} invokes ${key}, which the resolver does not define`);
     }
   }
 });

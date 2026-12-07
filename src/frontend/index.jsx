@@ -1,29 +1,165 @@
 
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
+  Badge,
+  Box,
   Button,
   Heading,
-  Label,
+  Icon,
+  Inline,
+  Link,
+  Lozenge,
+  ProgressBar,
+  ProgressTracker,
   SectionMessage,
   Spinner,
   Stack,
+  Tag,
+  TagGroup,
   Text,
   TextArea,
+  User,
+  xcss,
 } from '@forge/react';
-import { requestJira, view } from '@forge/bridge';
+import { requestJira, rovo, view } from '@forge/bridge';
 import { getIssuePanelRecordAccess, saveIssuePanelDraft } from '../services/issue-panel-drafts.js';
 import { readIssueProperty } from '../services/jira-issue-properties.js';
 import { startManualCaptureRequest } from '../services/capture-requests.js';
 import { readIssueClassification } from '../services/issue-classification.js';
 import { readTextInputValue } from '../domain/form-input.js';
 import {
+  buildActivityFeed,
+  countAnsweredSections,
+  describeAgentStatus,
+  describeArtifacts,
   describeExpertRecord,
+  describeHandoverStage,
   describePendingRequest,
+  formatTimestamp,
+  getSectionStatus,
+  HANDOVER_FIELDS,
+  ROVO_AGENT,
+  splitParagraphs,
 } from '../domain/panel-view.js';
 import {
   describeInterviewProfile,
   selectInterviewProfile,
 } from '../domain/interview-profiles.js';
+
+// Card styles. UI Kit accepts only Atlassian design tokens here, so the
+// panel follows Jira's light and dark themes automatically.
+const cardStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  boxShadow: 'elevation.shadow.raised',
+  borderRadius: 'radius.medium',
+  padding: 'space.200',
+});
+
+// Two cards side by side at the bottom; they stack on narrow screens.
+const progressColumnStyle = xcss({ width: '200px', minWidth: '200px' });
+
+const halfCardStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  boxShadow: 'elevation.shadow.raised',
+  borderRadius: 'radius.medium',
+  padding: 'space.200',
+  width: '48%',
+  minWidth: '260px',
+});
+
+// Plain object: combined with a colour token per activity dot.
+const activityDotStyle = {
+  width: '8px',
+  height: '8px',
+  borderRadius: 'radius.full',
+};
+
+const sectionRowStyle = xcss({
+  backgroundColor: 'elevation.surface',
+  borderColor: 'color.border',
+  borderStyle: 'solid',
+  borderWidth: 'border.width',
+  borderRadius: 'radius.medium',
+  padding: 'space.150',
+});
+
+// One label and value on a line, for the saved-record summary.
+function SummaryRow({ label, value }) {
+  return (
+    <Inline spread="space-between" alignBlock="center" space="space.100">
+      <Text color="color.text.subtle">{label}</Text>
+      <Text weight="medium">{value}</Text>
+    </Inline>
+  );
+}
+
+// Icon and title at the top of a card.
+function CardTitle({ icon, title }) {
+  return (
+    <Inline space="space.100" alignBlock="center">
+      <Icon glyph={icon} label="" color="color.icon.brand" />
+      <Heading size="small">{title}</Heading>
+    </Inline>
+  );
+}
+
+// Column widths for the answer rows. The title and status columns are fixed,
+// so the status never wraps; the question takes the space left over.
+const rowTitleStyle = xcss({ width: '190px', minWidth: '190px' });
+const rowQuestionStyle = xcss({ flexGrow: '1', minWidth: '160px' });
+const rowStatusStyle = xcss({ width: '130px', minWidth: '130px' });
+
+// An empty circle for a section that is not started.
+const emptyCircleStyle = xcss({
+  width: '14px',
+  height: '14px',
+  borderRadius: 'radius.full',
+  borderStyle: 'solid',
+  borderWidth: 'border.width.selected',
+  borderColor: 'color.border.bold',
+});
+
+function StatusMark({ status }) {
+  if (status.key === 'not-started') {
+    return <Box xcss={emptyCircleStyle} />;
+  }
+
+  return <Icon glyph={status.icon} label="" size="small" color={status.iconColor} />;
+}
+
+// One of the five answers on one line: number, title, question, status and
+// the open or close button. The answer shows below when the row is open.
+function SectionRow({ number, field, question, status, isOpen, onToggle, children }) {
+  return (
+    <Box xcss={sectionRowStyle}>
+      <Stack space="space.150">
+        <Inline space="space.150" alignBlock="center" shouldWrap>
+          <Badge appearance="primary">{number}</Badge>
+          <Box xcss={rowTitleStyle}>
+            <Text weight="semibold">{field.label}</Text>
+          </Box>
+          <Box xcss={rowQuestionStyle}>
+            <Text size="small" color="color.text.subtle">{question}</Text>
+          </Box>
+          <Box xcss={rowStatusStyle}>
+            <Inline space="space.075" alignBlock="center">
+              <StatusMark status={status} />
+              <Text size="small">{status.label}</Text>
+            </Inline>
+          </Box>
+          <Button
+            appearance="subtle"
+            iconBefore={isOpen ? 'chevron-up' : 'chevron-down'}
+            onClick={onToggle}
+          >
+            {isOpen ? 'Hide' : 'Show'}
+          </Button>
+        </Inline>
+        {isOpen ? children : null}
+      </Stack>
+    </Box>
+  );
+}
 
 // Keep these property keys stable across application versions.
 const PROPERTY_KEY = 'regulated-handoff-context.record.v1';
@@ -37,38 +173,9 @@ const EMPTY_FORM = {
   outstandingKnowledge: '',
 };
 
-const FIELDS = [
-  {
-    name: 'decisionRationale',
-    label: '1. Decision rationale',
-    description:
-      'Why was the current design, implementation, or approach chosen?',
-  },
-  {
-    name: 'failureRisk',
-    label: '2. Failure and risk',
-    description:
-      'What failure modes, hazards, or operational risks have been identified?',
-  },
-  {
-    name: 'mitigation',
-    label: '3. Mitigation and workaround',
-    description:
-      'What workaround or mitigation is currently in place? Include limitations.',
-  },
-  {
-    name: 'verificationEvidence',
-    label: '4. Verification evidence',
-    description:
-      'Which tests, measurements, or validation records support the mitigation?',
-  },
-  {
-    name: 'outstandingKnowledge',
-    label: '5. Outstanding knowledge',
-    description:
-      'What should the incoming owner know before changing or approving this work?',
-  },
-];
+function trimmedValue(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
 
 const App = () => {
   const [issueKey, setIssueKey] = useState('');
@@ -81,6 +188,10 @@ const App = () => {
   const [pendingCapture, setPendingCapture] = useState(null);
   // Which question wording Rovo will use for this issue. Display only.
   const [interviewProfile, setInterviewProfile] = useState(null);
+  // Whether this site has Rovo, so the "Open Rovo Agent" button can work.
+  const [rovoEnabled, setRovoEnabled] = useState(false);
+  // The section row that is open. Only one is open at a time.
+  const [openSection, setOpenSection] = useState(HANDOVER_FIELDS[0].name);
 
   const [loading, setLoading] = useState(true);
   // True when the issue or its handover data could not be read. The panel
@@ -140,9 +251,9 @@ const App = () => {
         setExistingRecord(record);
         setPendingCapture(captureRequest);
 
-        // Show the interview profile only before a record exists. A failure
-        // here must not block the panel, so it is handled separately.
-        if (!record) {
+        // Show the interview profile until an expert record exists. A
+        // failure here must not block the panel, so it is handled separately.
+        if (!record || record.recordType === 'expert-handover-draft') {
           try {
             const classification = await readIssueClassification(
               currentIssueKey,
@@ -155,6 +266,14 @@ const App = () => {
           } catch (profileError) {
             console.warn('Interview profile unavailable:', profileError?.message);
           }
+        }
+
+        // The Rovo button is optional: a site without Rovo still works.
+        try {
+          const enabled = await rovo.isEnabled();
+          if (active) setRovoEnabled(enabled === true);
+        } catch (rovoError) {
+          console.warn('Rovo availability unknown:', rovoError?.message);
         }
 
         // Load previously saved answers into the form.
@@ -238,6 +357,16 @@ const App = () => {
     }
   };
 
+  // Discard unsaved edits and show the saved answers again.
+  const cancelChanges = () => {
+    setForm({
+      ...EMPTY_FORM,
+      ...(existingRecord?.sections || {}),
+    });
+    setMessage('');
+    setError('');
+  };
+
   // Start the interview without a "Handover" workflow status. This writes the
   // same pending request the Jira trigger writes; it collects no answers.
   const startInterview = async () => {
@@ -280,6 +409,23 @@ const App = () => {
     }
   };
 
+  // Open Rovo with the Expert Handover agent and a prompt for this issue.
+  const openAgent = async (prompt) => {
+    try {
+      await rovo.open({
+        type: 'forge',
+        agentKey: ROVO_AGENT.key,
+        agentName: ROVO_AGENT.name,
+        prompt,
+      });
+    } catch (rovoError) {
+      setError(
+        rovoError?.message ||
+        'Rovo could not be opened. Open Rovo and select the Expert Handover agent.'
+      );
+    }
+  };
+
   // Offer the manual start only when nothing exists yet for this issue.
   const canStartInterview = !existingRecord && !captureIsPending;
 
@@ -315,67 +461,84 @@ const App = () => {
 
   const pending = describePendingRequest(pendingCapture);
   const recordSummary = describeExpertRecord(existingRecord);
+  // Shown inside this panel because the issue view's sidebar does not show
+  // app panels in every Jira project type (it did not in Jira Service
+  // Management on the demo site).
+  const answeredCount = countAnsweredSections(existingRecord?.sections);
+  const agentStatus = describeAgentStatus(existingRecord, pendingCapture);
+  const artifacts = describeArtifacts(existingRecord);
+  const activity = buildActivityFeed(existingRecord, pendingCapture, 5);
+  const stage = describeHandoverStage(existingRecord, pendingCapture);
+  const profileText = interviewProfile
+    ? describeInterviewProfile(interviewProfile)
+    : null;
+  const savedSections = existingRecord?.sections || {};
+  const hasUnsavedChanges = HANDOVER_FIELDS.some(
+    (field) => trimmedValue(form[field.name]) !== trimmedValue(savedSections[field.name])
+  );
+
+  // The tailored question for a section, or the standard one.
+  const questionFor = (field) =>
+    interviewProfile?.questions?.find((item) => item.section === field.name)?.question ||
+    field.description;
 
   return (
     <Stack space="space.300">
-      <Heading size="large">
-        Expert Handover Context
-      </Heading>
+      {/* Jira shows the panel title above this. One status tag for the handover. */}
+      <Inline spread="space-between" alignBlock="center" space="space.200">
+        <Text color="color.text.subtle">
+          Capture, validate and keep the expert knowledge for this regulated handover.
+        </Text>
+        <Lozenge appearance={stage.status.appearance} isBold>
+          {stage.status.label}
+        </Lozenge>
+      </Inline>
 
-      <Text>
-        Capture the knowledge an incoming engineer needs to safely
-        understand and continue this work.
-      </Text>
-
-      <Text>Jira issue: {issueKey}</Text>
-
-      {/* Pending interview, from the Handover status or the panel button */}
-      {captureIsPending && !hasExpertRecord ? (
-        <SectionMessage appearance="warning">
-          <Stack space="space.100">
-            <Heading size="medium">
-              {pending.heading}
-            </Heading>
-
-            <Text>{pending.reason}</Text>
-
-            <Text>{pending.nextStep}</Text>
-
-            <Text>
-              {pending.timeLabel}: {pending.time}
-            </Text>
-          </Stack>
-        </SectionMessage>
+      {/* Where the handover is: interview, captured, Confluence draft, review */}
+      {stage.steps.length > 0 ? (
+        <ProgressTracker
+          label="Handover progress"
+          items={stage.steps}
+          spacing="cosy"
+        />
       ) : null}
 
-      {/* Which question wording Rovo will use, from the issue type and labels */}
-      {interviewProfile && !existingRecord ? (
+      {/* The one call to action while an interview is waiting */}
+      {captureIsPending && !hasExpertRecord ? (
         <SectionMessage appearance="information">
-          <Stack space="space.100">
-            <Heading size="small">
-              {describeInterviewProfile(interviewProfile).headline}
-            </Heading>
-            <Text>
-              {describeInterviewProfile(interviewProfile).detail}
-            </Text>
-          </Stack>
+          <Inline spread="space-between" alignBlock="center" space="space.200" shouldWrap>
+            <Stack space="space.075">
+              <Text weight="semibold">{pending.reason}</Text>
+              <Text>{pending.nextStep}</Text>
+              <Text size="small" color="color.text.subtle">
+                {pending.timeLabel}: {pending.time}
+              </Text>
+            </Stack>
+            {rovoEnabled ? (
+              <Button
+                appearance="primary"
+                iconBefore="ai-agent"
+                onClick={() => openAgent(`Conduct the expert handover interview for ${issueKey}.`)}
+              >
+                Open Rovo Agent
+              </Button>
+            ) : null}
+          </Inline>
         </SectionMessage>
       ) : null}
 
       {/* Manual start for sites or projects without a Handover status */}
       {canStartInterview ? (
-        <SectionMessage appearance="discovery">
-          <Stack space="space.100">
-            <Heading size="medium">
-              Start an expert interview
-            </Heading>
-
-            <Text>
-              Use this when the issue is not moving through a Handover
-              status. Rovo will then ask five questions tailored to the
-              issue type and compliance label.
-            </Text>
-
+        <Box xcss={cardStyle}>
+          <Inline spread="space-between" alignBlock="center" space="space.200" shouldWrap>
+            <Stack space="space.050">
+              <CardTitle icon="people" title="Start the expert interview" />
+              <Text size="small" color="color.text.subtle">
+                Use this when the issue does not move through a Handover
+                status. The Expert Handover agent in Rovo then asks the
+                five questions.
+              </Text>
+            </Stack>
             <Button
               appearance="primary"
               isDisabled={startingInterview}
@@ -383,73 +546,77 @@ const App = () => {
             >
               {startingInterview ? 'Starting...' : 'Start handover interview'}
             </Button>
-          </Stack>
-        </SectionMessage>
+          </Inline>
+        </Box>
       ) : null}
 
-      {/* Existing completed expert record notification */}
-      {hasExpertRecord ? (
-        <SectionMessage appearance="info">
+      {/* Which question wording Rovo will use, from the issue type and labels */}
+      {interviewProfile && !hasExpertRecord ? (
+        <Box xcss={cardStyle}>
           <Stack space="space.100">
-            <Heading size="medium">
-              Existing expert handover record
-            </Heading>
-
-            <Text>
-              An expert handover record already exists for this
-              issue. This panel is displaying it in read-only mode
-              to prevent accidental modification.
-            </Text>
-
-            <Text>Record version: {recordSummary.version}</Text>
-
-            <Text>Review: {recordSummary.reviewStatus}</Text>
-
-            <Text>Evidence: {recordSummary.verificationStatus}</Text>
-
-            <Text>Captured: {recordSummary.capturedAt}</Text>
-
-            <Text>
-              Confluence draft:{' '}
-              {recordSummary.hasConfluenceDraft ? 'Linked' : 'Not created yet'}
-            </Text>
-
-            <Text>
-              To review, revise or update the Confluence draft, ask the
-              Expert Handover agent in Rovo.
+            <CardTitle icon="document" title="Interview profile" />
+            <Box>
+              {interviewProfile.regulationTags.length > 0 ? (
+                <TagGroup>
+                  {interviewProfile.regulationTags.map((name) => (
+                    <Tag key={name} text={name} />
+                  ))}
+                </TagGroup>
+              ) : (
+                <Lozenge>
+                  {interviewProfile.source === 'issue-type'
+                    ? `${interviewProfile.issueKind} issue`
+                    : 'Standard questions'}
+                </Lozenge>
+              )}
+            </Box>
+            <Text size="small" color="color.text.subtle">
+              {profileText.detail}
             </Text>
           </Stack>
-        </SectionMessage>
+        </Box>
+      ) : null}
+
+      {/* Summary of a saved expert record */}
+      {hasExpertRecord ? (
+        <Box xcss={cardStyle}>
+          <Stack space="space.100">
+            <CardTitle icon="check-circle" title="Expert record" />
+            <SummaryRow label="Record version" value={recordSummary.version} />
+            <SummaryRow label="Review" value={recordSummary.reviewStatus} />
+            <SummaryRow label="Evidence" value={recordSummary.verificationStatus} />
+            <SummaryRow label="Captured" value={recordSummary.capturedAt} />
+            <SummaryRow
+              label="Confluence draft"
+              value={recordSummary.hasConfluenceDraft ? 'Linked' : 'Not created yet'}
+            />
+            <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
+              <Text size="small" color="color.text.subtle">
+                Review, revision and Confluence updates run through the
+                Expert Handover agent.
+              </Text>
+              {rovoEnabled ? (
+                <Button
+                  iconBefore="ai-agent"
+                  onClick={() => openAgent(`Summarise the expert handover for ${issueKey} and tell me what review is needed.`)}
+                >
+                  Ask the agent
+                </Button>
+              ) : null}
+            </Inline>
+          </Stack>
+        </Box>
       ) : null}
 
       {/* Unknown record types are protected rather than overwritten. */}
       {hasUnknownRecord ? (
         <SectionMessage appearance="warning">
           <Text>
-            An existing Jira property uses an unrecognized handover
-            record type. Editing and saving have been disabled to
-            protect the existing data.
+            This issue has handover data in a format this version does not
+            recognise. Editing is disabled to protect it.
           </Text>
         </SectionMessage>
       ) : null}
-
-      {/* Existing draft notification */}
-      {isEditableDraft ? (
-        <SectionMessage appearance="info">
-          <Text>
-            An existing handover draft was loaded. You can continue
-            editing this draft. It is not independently verified.
-          </Text>
-        </SectionMessage>
-      ) : null}
-
-      <SectionMessage appearance="warning">
-        <Text>
-          This record contains expert-provided information. It is
-          not independently verified evidence, a regulatory
-          approval, or a substitute for controlled quality records.
-        </Text>
-      </SectionMessage>
 
       {error ? (
         <SectionMessage appearance="error">
@@ -463,45 +630,172 @@ const App = () => {
         </SectionMessage>
       ) : null}
 
-      {FIELDS.map((field) => (
-        <Stack key={field.name} space="space.100">
-          <Label labelFor={field.name}>
-            {field.label}
-          </Label>
+      {/* The five answers, one row each */}
+      <Box xcss={cardStyle}>
+        <Stack space="space.150">
+          <Inline spread="space-between" alignBlock="start" space="space.200" shouldWrap>
+            <Stack space="space.050">
+              <CardTitle
+                icon="comment"
+                title={isRecordLocked ? 'Expert answers' : 'Draft the five answers'}
+              />
+              <Text size="small" color="color.text.subtle">
+                {isRecordLocked
+                  ? 'Read-only. Changes go through the authorised revision workflow.'
+                  : isEditableDraft
+                    ? 'A saved draft is loaded. It is not yet expert-confirmed.'
+                    : 'Optional. The Rovo interview fills these in and asks the expert to confirm them.'}
+              </Text>
+            </Stack>
+            {/* Saved sections only, so unsaved typing does not count. */}
+            <Box xcss={progressColumnStyle}>
+              <Stack space="space.050">
+                <Text size="small" weight="semibold">
+                  {answeredCount}/{HANDOVER_FIELDS.length} sections answered
+                </Text>
+                <ProgressBar
+                  value={answeredCount / HANDOVER_FIELDS.length}
+                  appearance={answeredCount === HANDOVER_FIELDS.length ? 'success' : 'default'}
+                  ariaLabel={`${answeredCount} of ${HANDOVER_FIELDS.length} sections answered`}
+                />
+              </Stack>
+            </Box>
+          </Inline>
 
-          <Text>{field.description}</Text>
+          {HANDOVER_FIELDS.map((field, index) => {
+            const status = getSectionStatus(savedSections[field.name], form[field.name]);
+            const paragraphs = splitParagraphs(form[field.name]);
 
-          <TextArea
-            id={field.name}
-            name={field.name}
-            value={form[field.name]}
-            isDisabled={isRecordLocked || saving}
-            onChange={(event) => {
-              // UI Kit sends a change event, not the text. See form-input.js.
-              const text = readTextInputValue(event);
+            return (
+              <SectionRow
+                key={field.name}
+                number={index + 1}
+                field={field}
+                question={questionFor(field)}
+                status={status}
+                isOpen={openSection === field.name}
+                onToggle={() =>
+                  setOpenSection((current) => (current === field.name ? null : field.name))
+                }
+              >
+                {isRecordLocked ? (
+                  paragraphs.length > 0 ? (
+                    <Stack space="space.075">
+                      {paragraphs.map((paragraph, paragraphIndex) => (
+                        <Text key={`${field.name}-${paragraphIndex}`}>{paragraph}</Text>
+                      ))}
+                    </Stack>
+                  ) : (
+                    <Text color="color.text.subtlest">No answer recorded.</Text>
+                  )
+                ) : (
+                  <TextArea
+                    id={field.name}
+                    name={field.name}
+                    value={form[field.name]}
+                    isDisabled={saving}
+                    onChange={(event) => {
+                      // UI Kit sends a change event, not the text. See form-input.js.
+                      const text = readTextInputValue(event);
 
-              if (text !== null) {
-                updateField(field.name, text);
-              }
-            }}
-            placeholder="Enter the expert's response..."
-          />
+                      if (text !== null) {
+                        updateField(field.name, text);
+                      }
+                    }}
+                    placeholder="Enter the expert's response..."
+                  />
+                )}
+              </SectionRow>
+            );
+          })}
+
+          {!isRecordLocked ? (
+            <Inline spread="space-between" alignBlock="center" space="space.150" shouldWrap>
+              <Inline space="space.100" alignBlock="center">
+                <Button
+                  appearance="primary"
+                  isDisabled={saving}
+                  onClick={saveHandover}
+                >
+                  {saving ? 'Saving...' : 'Save handover draft'}
+                </Button>
+                <Button
+                  isDisabled={saving || !hasUnsavedChanges}
+                  onClick={cancelChanges}
+                >
+                  Cancel
+                </Button>
+              </Inline>
+              {isEditableDraft ? (
+                <Text size="small" color="color.text.subtle">
+                  Last saved: {formatTimestamp(existingRecord?.capturedAt)}
+                </Text>
+              ) : null}
+            </Inline>
+          ) : null}
         </Stack>
-      ))}
+      </Box>
 
-      {!isRecordLocked ? (
-        <Button
-          appearance="primary"
-          isDisabled={saving}
-          onClick={saveHandover}
-        >
-          {saving ? 'Saving...' : 'Save handover draft'}
-        </Button>
-      ) : (
-        <Text>
-          This record is read-only in the issue panel.
-        </Text>
-      )}
+      {/* Status and recent activity, side by side */}
+      <Inline space="space.200" alignBlock="stretch" shouldWrap>
+        <Box xcss={halfCardStyle}>
+          <Stack space="space.150">
+            <CardTitle icon="page" title="Handover status" />
+            <Inline spread="space-between" alignBlock="center" space="space.100">
+              <Stack space="space.025">
+                <Text size="small" weight="semibold">Expert Handover agent</Text>
+                <Text size="small" color="color.text.subtle">{agentStatus.detail}</Text>
+              </Stack>
+              <Lozenge appearance={agentStatus.appearance}>{agentStatus.label}</Lozenge>
+            </Inline>
+            {artifacts.map((item) => (
+              <Inline key={item.key} spread="space-between" alignBlock="center" space="space.100">
+                <Inline space="space.075" alignBlock="center">
+                  <Icon glyph={item.key === 'confluence' ? 'page' : 'document'} label="" size="small" />
+                  {item.href ? (
+                    <Link href={item.href} openNewTab>{item.label}</Link>
+                  ) : (
+                    <Text size="small">{item.label}</Text>
+                  )}
+                </Inline>
+                <Lozenge appearance={item.appearance}>{item.status}</Lozenge>
+              </Inline>
+            ))}
+          </Stack>
+        </Box>
+
+        <Box xcss={halfCardStyle}>
+          <Stack space="space.150">
+            <CardTitle icon="recent" title="Activity" />
+            {activity.length === 0 ? (
+              <Text size="small" color="color.text.subtle">No handover activity yet.</Text>
+            ) : (
+              activity.map((item) => (
+                <Inline key={item.key} space="space.100" alignBlock="start">
+                  <Box paddingBlockStart="space.050">
+                    <Box xcss={{ ...activityDotStyle, backgroundColor: item.token }} />
+                  </Box>
+                  <Stack space="space.025">
+                    <Text size="small" weight="semibold">{item.title}</Text>
+                    {item.actor ? (
+                      <Text size="small" color="color.text.subtle">
+                        by <User accountId={item.actor} />
+                      </Text>
+                    ) : null}
+                    <Text size="small" color="color.text.subtlest">{item.time}</Text>
+                  </Stack>
+                </Inline>
+              ))
+            )}
+          </Stack>
+        </Box>
+      </Inline>
+
+      {/* One line instead of a warning box: what this record is not */}
+      <Text size="small" color="color.text.subtlest">
+        Expert statements only. Not verified evidence, a regulatory approval
+        or a controlled quality record.
+      </Text>
     </Stack>
   );
 };

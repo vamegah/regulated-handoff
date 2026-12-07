@@ -26,3 +26,24 @@ export function getOperationalEventFailureState(error) {
     error: error?.message || 'Unable to retrieve operational events.',
   };
 }
+
+// Status-tag colour for each lifecycle state on the governance page.
+// Values are UI Kit Lozenge appearances. The states come from
+// getLifecycleStatus in governance-status.js; an unknown state is neutral.
+const LIFECYCLE_APPEARANCES = {
+  'No handover': 'default',
+  'Capture pending': 'moved',
+  Draft: 'new',
+  'Awaiting review': 'inprogress',
+  'Revision awaiting review': 'inprogress',
+  'Changes requested': 'removed',
+  'Confluence sync pending': 'moved',
+  'Reviewed - not linked': 'success',
+  Synchronized: 'success',
+  'Needs inspection': 'removed',
+  'Unknown record': 'removed',
+};
+
+export function getLifecycleAppearance(lifecycleStatus) {
+  return LIFECYCLE_APPEARANCES[lifecycleStatus] ?? 'default';
+}

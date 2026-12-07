@@ -28,7 +28,7 @@ test('searchProjectIssues requests only dashboard fields and requested propertie
   assert.equal(request.options.method, 'POST');
   assert.equal(body.jql, 'project = "REG" ORDER BY updated DESC');
   assert.equal(body.maxResults, ISSUE_SEARCH_PAGE_SIZE);
-  assert.deepEqual(body.fields, ['summary', 'status', 'updated']);
+  assert.deepEqual(body.fields, ['summary', 'status', 'updated', 'labels']);
   assert.deepEqual(body.properties, [
     'regulated-handoff-context.record.v1',
     'regulated-handoff-context.capture.v1',

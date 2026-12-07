@@ -2,9 +2,18 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  buildActivityFeed,
+  countAnsweredSections,
+  describeAgentStatus,
+  describeArtifacts,
   describeExpertRecord,
+  describeHandoverStage,
   describePendingRequest,
   formatTimestamp,
+  getSectionStatus,
+  HANDOVER_FIELDS,
+  humanizeEventName,
+  splitParagraphs,
 } from '../../src/domain/panel-view.js';
 import { buildCaptureRequest } from '../../src/domain/capture-request.js';
 
@@ -100,4 +109,212 @@ test('unknown codes are shown as stored, and missing ones are marked', () => {
   assert.equal(summary.verificationStatus, 'Not specified');
   assert.equal(summary.version, 'Not available');
   assert.equal(summary.hasConfluenceDraft, false);
+});
+
+// ---- Status tag and progress steps ----
+
+function stepStatuses(stage) {
+  return stage.steps.map((step) => `${step.id}:${step.status}`);
+}
+
+test('a new issue is not started and the interview is the current step', () => {
+  const stage = describeHandoverStage(null, null);
+
+  assert.deepEqual(stage.status, { label: 'Not started', appearance: 'default' });
+  assert.deepEqual(stepStatuses(stage), [
+    'requested:current', 'captured:unvisited', 'confluence:unvisited', 'reviewed:unvisited',
+  ]);
+});
+
+test('a pending request keeps the interview as the current step', () => {
+  // Seen live: the tracker showed the interview as done while it was only
+  // requested. It is done once answers are saved.
+  const stage = describeHandoverStage(null, { status: 'pending' });
+
+  assert.deepEqual(stage.status, { label: 'Interview pending', appearance: 'moved' });
+  assert.deepEqual(stepStatuses(stage).slice(0, 2), ['requested:current', 'captured:unvisited']);
+});
+
+test('a panel draft is shown as a draft, not as captured', () => {
+  const stage = describeHandoverStage({ recordType: 'expert-handover-draft' }, null);
+
+  assert.deepEqual(stage.status, { label: 'Draft', appearance: 'new' });
+  assert.deepEqual(stepStatuses(stage).slice(0, 2), ['requested:visited', 'captured:current']);
+});
+
+test('a captured record with a Confluence draft waits for review', () => {
+  // This is CLSD-6 on the demo site.
+  const stage = describeHandoverStage({
+    recordType: 'expert-handover',
+    reviewStatus: 'pending-human-review',
+    confluence: { pageId: '91001' },
+  }, null);
+
+  assert.deepEqual(stage.status, { label: 'Awaiting review', appearance: 'inprogress' });
+  assert.deepEqual(stepStatuses(stage), [
+    'requested:visited', 'captured:visited', 'confluence:visited', 'reviewed:current',
+  ]);
+  assert.deepEqual(stage.steps.map((step) => step.percentageComplete), [100, 100, 100, 0]);
+});
+
+test('review outcomes set the status tag', () => {
+  const reviewed = describeHandoverStage({ recordType: 'expert-handover', reviewStatus: 'reviewed', confluence: { pageId: '1' } });
+  const changes = describeHandoverStage({ recordType: 'expert-handover', reviewStatus: 'changes-requested' });
+
+  assert.deepEqual(reviewed.status, { label: 'Reviewed', appearance: 'success' });
+  assert.ok(reviewed.steps.every((step) => step.status === 'visited'));
+  assert.deepEqual(changes.status, { label: 'Changes requested', appearance: 'removed' });
+});
+
+test('steps follow the stored facts, even out of the usual order', () => {
+  // Reviewed before any Confluence draft exists.
+  const stage = describeHandoverStage({ recordType: 'expert-handover', reviewStatus: 'reviewed' });
+
+  assert.deepEqual(stepStatuses(stage), [
+    'requested:visited', 'captured:visited', 'confluence:current', 'reviewed:visited',
+  ]);
+});
+
+test('exactly one step is current until every step is done', () => {
+  const cases = [
+    [null, null],
+    [null, { status: 'pending' }],
+    [{ recordType: 'expert-handover-draft' }, null],
+    [{ recordType: 'expert-handover', reviewStatus: 'pending-human-review' }, null],
+  ];
+
+  for (const [record, pending] of cases) {
+    const current = describeHandoverStage(record, pending).steps.filter((step) => step.status === 'current');
+    assert.equal(current.length, 1, JSON.stringify(record));
+  }
+});
+
+test('an unrecognised record shows no progress and a warning tag', () => {
+  const stage = describeHandoverStage({ recordType: 'something-else' }, { status: 'pending' });
+
+  assert.deepEqual(stage.status, { label: 'Unrecognised record', appearance: 'removed' });
+  assert.deepEqual(stage.steps, []);
+});
+
+test('every status tag uses a valid UI Kit Lozenge appearance', () => {
+  const valid = ['default', 'inprogress', 'moved', 'new', 'removed', 'success'];
+  const records = [
+    null,
+    { recordType: 'expert-handover-draft' },
+    { recordType: 'expert-handover', reviewStatus: 'pending-human-review' },
+    { recordType: 'expert-handover', reviewStatus: 'reviewed' },
+    { recordType: 'expert-handover', reviewStatus: 'changes-requested' },
+    { recordType: 'other' },
+  ];
+
+  for (const record of records) {
+    assert.ok(valid.includes(describeHandoverStage(record, null).status.appearance));
+  }
+});
+
+test('stored text is split into paragraphs for display', () => {
+  assert.deepEqual(splitParagraphs('First line.\n\n  Second line.  \r\nThird.'), ['First line.', 'Second line.', 'Third.']);
+  assert.deepEqual(splitParagraphs(''), []);
+  assert.deepEqual(splitParagraphs(undefined), []);
+});
+
+// ---- Section rows, sidebar status, artifacts and activity ----
+
+test('the five fields match the stored sections in order', async () => {
+  const { HANDOVER_SECTIONS } = await import('../../src/domain/handover.js');
+
+  assert.deepEqual(HANDOVER_FIELDS.map((field) => field.name), [...HANDOVER_SECTIONS]);
+});
+
+test('a section is answered, in progress or not started', () => {
+  assert.equal(getSectionStatus('', '').key, 'not-started');
+  assert.equal(getSectionStatus('Saved text', '   ').key, 'not-started');
+  assert.equal(getSectionStatus('', 'Typed but not saved').key, 'in-progress');
+  assert.equal(getSectionStatus('Old', 'New').key, 'in-progress');
+  assert.equal(getSectionStatus('Same text', ' Same text ').key, 'answered');
+  assert.equal(getSectionStatus(undefined, undefined).label, 'Not started');
+});
+
+test('section status icons and colours exist in the installed UI Kit', async () => {
+  const fs = await import('node:fs');
+  const icons = fs.readFileSync(new URL('../../node_modules/@atlaskit/forge-react-types/dist/types/components/__generated__/IconProps.codegen.d.ts', import.meta.url), 'utf8');
+  const theme = fs.readFileSync(new URL('../../node_modules/@atlaskit/tokens/dist/esm/artifacts/themes/atlassian-light.js', import.meta.url), 'utf8');
+
+  for (const status of [getSectionStatus('', ''), getSectionStatus('', 'x'), getSectionStatus('x', 'x')]) {
+    assert.ok(icons.includes(`'${status.icon}'`), status.icon);
+    const css = `--ds-${status.iconColor.replace(/^color\./, '').replace(/\./g, '-')}:`;
+    assert.ok(theme.includes(css), status.iconColor);
+  }
+});
+
+test('answered sections are counted from saved text only', () => {
+  assert.equal(countAnsweredSections({ decisionRationale: 'a', failureRisk: ' ', mitigation: 'b' }), 2);
+  assert.equal(countAnsweredSections(undefined), 0);
+});
+
+test('the agent status follows the record and the pending request', () => {
+  const cases = [
+    [null, null, 'Not started', 'default'],
+    [null, { status: 'pending', requestedAt: '2026-12-06T02:43:00.000Z' }, 'Interview pending', 'moved'],
+    [{ recordType: 'expert-handover-draft', capturedAt: '2026-12-06T03:00:00.000Z' }, null, 'Draft saved', 'new'],
+    [{ recordType: 'expert-handover', reviewStatus: 'pending-human-review', capturedAt: '2026-12-05T04:01:00.000Z' }, null, 'Waiting for review', 'inprogress'],
+    [{ recordType: 'expert-handover', reviewStatus: 'changes-requested', lastReview: { reviewedAt: '2026-12-06T00:00:00.000Z' } }, null, 'Changes requested', 'removed'],
+    [{ recordType: 'expert-handover', reviewStatus: 'reviewed', lastReview: { reviewedAt: '2026-12-06T00:00:00.000Z' } }, null, 'Reviewed', 'success'],
+  ];
+
+  for (const [record, pending, label, appearance] of cases) {
+    const status = describeAgentStatus(record, pending);
+    assert.equal(status.label, label);
+    assert.equal(status.appearance, appearance);
+  }
+
+  assert.equal(describeAgentStatus(null, { status: 'pending', requestedAt: '2026-12-06T02:43:00.000Z' }).time, '2026-12-06 02:43 UTC');
+  assert.equal(describeAgentStatus(null, null).time, null);
+});
+
+test('artifacts report the Confluence draft and the record without inventing links', () => {
+  const [confluence, record] = describeArtifacts({
+    recordType: 'expert-handover',
+    version: 2,
+    confluence: { pageId: '91001', webUrl: '/wiki/spaces/TEST/pages/91001' },
+  });
+
+  assert.deepEqual([confluence.status, confluence.href], ['Linked', '/wiki/spaces/TEST/pages/91001']);
+  assert.deepEqual([record.status, record.appearance], ['Version 2', 'success']);
+
+  const none = describeArtifacts(null);
+  assert.deepEqual(none.map((item) => item.status), ['Not created', 'Not created']);
+  assert.equal(none[0].href, null);
+
+  // Only same-site relative links are used.
+  assert.equal(describeArtifacts({ recordType: 'expert-handover-draft', confluence: { pageId: '1', webUrl: 'https://evil.example/x' } })[0].href, null);
+  assert.equal(describeArtifacts({ recordType: 'expert-handover-draft' })[1].status, 'Draft');
+});
+
+test('event names read as plain words', () => {
+  assert.equal(humanizeEventName('CAPTURE_REQUEST_CREATED'), 'Capture request created');
+  assert.equal(humanizeEventName('DRAFT_PROMOTED_TO_EXPERT'), 'Draft promoted to expert');
+  assert.equal(humanizeEventName(''), 'Lifecycle event');
+});
+
+test('the activity feed merges both audit lists, newest first, and drops bad times', () => {
+  const feed = buildActivityFeed(
+    {
+      audit: [
+        { event: 'DRAFT_CREATED', actor: 'a', timestamp: '2026-12-05T03:19:00.000Z' },
+        { event: 'DRAFT_PROMOTED_TO_EXPERT', actor: 'a', timestamp: '2026-12-05T04:01:00.000Z' },
+        { event: 'BROKEN', timestamp: 'never' },
+      ],
+    },
+    { audit: [{ event: 'CAPTURE_REQUEST_CREATED', actor: 'b', timestamp: '2026-12-05T02:38:00.000Z' }] },
+    5
+  );
+
+  assert.deepEqual(feed.map((item) => item.title), [
+    'Draft promoted to expert', 'Draft created', 'Capture request created',
+  ]);
+  assert.equal(feed[0].time, '2026-12-05 04:01 UTC');
+  assert.equal(feed[2].actor, 'b');
+  assert.equal(buildActivityFeed(null, null).length, 0);
+  assert.equal(buildActivityFeed({ audit: Array.from({ length: 9 }, (_, i) => ({ event: 'X', timestamp: `2026-12-0${i + 1}T00:00:00.000Z` })) }, null, 5).length, 5);
 });
