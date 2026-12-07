@@ -15,6 +15,17 @@ modules:
       title: Expert Handover Context
       icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
 
+  # Right-hand sidebar panel on the issue view. Read-only: it reads the
+  # handover properties as the user through the bridge, so it needs no
+  # resolver and no extra scopes.
+  jira:issueContext:
+    - key: handover-progress-context
+      resource: context
+      render: native
+      title: Handover progress
+      label: Expert handover
+      description: Answered sections, agent status, artifacts and recent activity for this handover.
+
   jira:projectPage:
     - key: handover-governance-dashboard
       resource: governance
@@ -337,6 +348,8 @@ resources:
     path: resources/agent
   - key: governance
     path: src/frontend/governance.jsx
+  - key: context
+    path: src/frontend/context.jsx
 
 app:
   runtime:

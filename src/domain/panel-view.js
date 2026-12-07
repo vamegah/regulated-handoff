@@ -2,6 +2,190 @@
 // tested under Node (UI Kit components cannot render there).
 
 import { TRIGGER_MANUAL_PANEL } from './capture-request.js';
+import { getEventDotToken } from './governance-overview.js';
+
+// The five handover sections as shown in the issue panel and the sidebar.
+// `description` is the standard question; the panel shows the tailored
+// question from the interview profile instead when one applies.
+export const HANDOVER_FIELDS = [
+  {
+    name: 'decisionRationale',
+    label: 'Decision rationale',
+    description: 'Why was the current design, implementation, or approach chosen?',
+  },
+  {
+    name: 'failureRisk',
+    label: 'Failure and risk',
+    description: 'What failure modes, hazards, or operational risks have been identified?',
+  },
+  {
+    name: 'mitigation',
+    label: 'Mitigation and workaround',
+    description: 'What workaround or mitigation is currently in place? Include limitations.',
+  },
+  {
+    name: 'verificationEvidence',
+    label: 'Verification evidence',
+    description: 'Which tests, measurements, or validation records support the mitigation?',
+  },
+  {
+    name: 'outstandingKnowledge',
+    label: 'Outstanding knowledge',
+    description: 'What should the incoming owner know before changing or approving this work?',
+  },
+];
+
+// The Rovo agent declared in manifest.yml, opened by the "Open Rovo Agent"
+// buttons. A contract test keeps these equal to the manifest.
+export const ROVO_AGENT = {
+  key: 'expert-handover-agent',
+  name: 'Expert Handover',
+};
+
+function trimmed(value) {
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+// Status of one section: answered (saved), in progress (typed but not
+// saved), or not started (empty). Icons and colours are UI Kit values.
+export function getSectionStatus(savedValue, currentValue) {
+  const current = trimmed(currentValue);
+
+  if (!current) {
+    return { key: 'not-started', label: 'Not started', icon: 'radio', iconColor: 'color.icon.subtle' };
+  }
+
+  if (current !== trimmed(savedValue)) {
+    return { key: 'in-progress', label: 'In progress', icon: 'edit', iconColor: 'color.icon.information' };
+  }
+
+  return { key: 'answered', label: 'Answered', icon: 'check-circle', iconColor: 'color.icon.success' };
+}
+
+// How many of the five sections have saved text.
+export function countAnsweredSections(sections) {
+  return HANDOVER_FIELDS.filter((field) => trimmed(sections?.[field.name])).length;
+}
+
+// What the Expert Handover agent is waiting for, for the sidebar.
+// `appearance` is a UI Kit Lozenge appearance.
+export function describeAgentStatus(record, pendingCapture) {
+  const recordType = record?.recordType;
+
+  if (recordType === 'expert-handover') {
+    if (record.reviewStatus === 'reviewed') {
+      return {
+        label: 'Reviewed',
+        appearance: 'success',
+        detail: 'An independent review is recorded.',
+        time: formatTimestamp(record.lastReview?.reviewedAt),
+      };
+    }
+
+    if (record.reviewStatus === 'changes-requested') {
+      return {
+        label: 'Changes requested',
+        appearance: 'removed',
+        detail: 'The reviewer asked for a revision.',
+        time: formatTimestamp(record.lastReview?.reviewedAt),
+      };
+    }
+
+    return {
+      label: 'Waiting for review',
+      appearance: 'inprogress',
+      detail: 'The expert record is saved. An independent reviewer is next.',
+      time: formatTimestamp(record.lastRevisedAt || record.capturedAt),
+    };
+  }
+
+  if (recordType === 'expert-handover-draft') {
+    return {
+      label: 'Draft saved',
+      appearance: 'new',
+      detail: 'A draft exists. The agent confirms it with the expert.',
+      time: formatTimestamp(record.capturedAt),
+    };
+  }
+
+  if (pendingCapture?.status === 'pending') {
+    return {
+      label: 'Interview pending',
+      appearance: 'moved',
+      detail: 'Waiting for the expert to start the interview in Rovo.',
+      time: formatTimestamp(pendingCapture.requestedAt),
+    };
+  }
+
+  return {
+    label: 'Not started',
+    appearance: 'default',
+    detail: 'No interview has been requested yet.',
+    time: null,
+  };
+}
+
+// The two things a handover produces, for the sidebar.
+export function describeArtifacts(record) {
+  const recordType = record?.recordType;
+  const pageId = record?.confluence?.pageId;
+  let recordStatus = { status: 'Not created', appearance: 'default' };
+
+  if (recordType === 'expert-handover') {
+    recordStatus = {
+      status: Number.isInteger(record.version) ? `Version ${record.version}` : 'Saved',
+      appearance: 'success',
+    };
+  } else if (recordType === 'expert-handover-draft') {
+    recordStatus = { status: 'Draft', appearance: 'new' };
+  } else if (record) {
+    recordStatus = { status: 'Unrecognised', appearance: 'removed' };
+  }
+
+  return [
+    {
+      key: 'confluence',
+      label: 'Handover draft (Confluence)',
+      status: pageId ? 'Linked' : 'Not created',
+      appearance: pageId ? 'success' : 'default',
+      // A relative Confluence link on the same site, when one is stored.
+      href: pageId && typeof record.confluence.webUrl === 'string' && record.confluence.webUrl.startsWith('/')
+        ? record.confluence.webUrl
+        : null,
+    },
+    { key: 'record', label: 'Expert interview record', ...recordStatus, href: null },
+  ];
+}
+
+// "CAPTURE_REQUEST_CREATED" becomes "Capture request created".
+export function humanizeEventName(name) {
+  const words = String(name ?? '').toLowerCase().split('_').filter(Boolean);
+
+  if (words.length === 0) return 'Lifecycle event';
+
+  const text = words.join(' ');
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
+// The latest lifecycle events on this issue, newest first, from the record's
+// audit list and the interview request's audit list.
+export function buildActivityFeed(record, pendingCapture, limit = 5) {
+  const entries = [
+    ...(Array.isArray(record?.audit) ? record.audit : []),
+    ...(Array.isArray(pendingCapture?.audit) ? pendingCapture.audit : []),
+  ].filter((item) => !Number.isNaN(Date.parse(item?.timestamp)));
+
+  return entries
+    .sort((a, b) => Date.parse(b.timestamp) - Date.parse(a.timestamp))
+    .slice(0, limit)
+    .map((item, index) => ({
+      key: `${item.event}-${item.timestamp}-${index}`,
+      title: humanizeEventName(item.event),
+      actor: typeof item.actor === 'string' && item.actor ? item.actor : null,
+      time: formatTimestamp(item.timestamp),
+      token: getEventDotToken(item.event),
+    }));
+}
 
 // Format an ISO timestamp as "2026-12-05 04:01 UTC". UTC keeps the value the
 // same for every viewer, which matters when people compare audit times.

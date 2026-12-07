@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 // Forge UI Kit does not support.
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const FRONTEND_FILES = ['src/frontend/index.jsx', 'src/frontend/governance.jsx'];
+const FRONTEND_FILES = ['src/frontend/index.jsx', 'src/frontend/governance.jsx', 'src/frontend/context.jsx'];
 
 // The UI Kit components from @forge/react that this project is allowed to use.
 const UI_KIT_COMPONENTS = new Set([
