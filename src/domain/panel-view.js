@@ -37,6 +37,85 @@ export function describePendingRequest(request) {
   };
 }
 
+// The four steps shown in the panel's progress tracker, in the order the
+// agent normally runs them: interview, save, Confluence draft, review.
+const HANDOVER_STEPS = [
+  { id: 'requested', label: 'Interview' },
+  { id: 'captured', label: 'Captured' },
+  { id: 'confluence', label: 'Confluence draft' },
+  { id: 'reviewed', label: 'Reviewed' },
+];
+
+// Work out the status tag and progress steps from the stored data.
+// `appearance` is a UI Kit Lozenge appearance:
+// default | inprogress | moved | new | removed | success.
+//
+// Each step is marked done from the stored facts, not from the step order,
+// so a record reviewed before its Confluence draft exists is shown as it is.
+// The first step that is not done is the current one.
+export function describeHandoverStage(record, pendingCapture) {
+  const recordType = record?.recordType;
+  const isExpertRecord = recordType === 'expert-handover';
+  const isDraft = recordType === 'expert-handover-draft';
+
+  // An unknown record is protected from editing; show no progress for it.
+  if (record && !isExpertRecord && !isDraft) {
+    return {
+      status: { label: 'Unrecognised record', appearance: 'removed' },
+      steps: [],
+    };
+  }
+
+  const isPending = pendingCapture?.status === 'pending';
+  const done = {
+    requested: isPending || Boolean(record),
+    captured: isExpertRecord,
+    confluence: Boolean(record?.confluence?.pageId),
+    reviewed: isExpertRecord && record.reviewStatus === 'reviewed',
+  };
+
+  let currentAssigned = false;
+  const steps = HANDOVER_STEPS.map(({ id, label }) => {
+    if (done[id]) {
+      return { id, label, percentageComplete: 100, status: 'visited' };
+    }
+
+    if (!currentAssigned) {
+      currentAssigned = true;
+      return { id, label, percentageComplete: 0, status: 'current' };
+    }
+
+    return { id, label, percentageComplete: 0, status: 'unvisited' };
+  });
+
+  let status;
+
+  if (isExpertRecord && record.reviewStatus === 'reviewed') {
+    status = { label: 'Reviewed', appearance: 'success' };
+  } else if (isExpertRecord && record.reviewStatus === 'changes-requested') {
+    status = { label: 'Changes requested', appearance: 'removed' };
+  } else if (isExpertRecord) {
+    status = { label: 'Awaiting review', appearance: 'inprogress' };
+  } else if (isDraft) {
+    status = { label: 'Draft', appearance: 'new' };
+  } else if (isPending) {
+    status = { label: 'Interview pending', appearance: 'moved' };
+  } else {
+    status = { label: 'Not started', appearance: 'default' };
+  }
+
+  return { status, steps };
+}
+
+// Split stored text into paragraphs. UI Kit's Text does not keep line
+// breaks, so each paragraph is rendered as its own Text.
+export function splitParagraphs(value) {
+  return String(value ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 // Plain-language labels for the stored status codes.
 const REVIEW_STATUS_LABELS = {
   'pending-human-review': 'Waiting for independent review',

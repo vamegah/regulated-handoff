@@ -9,12 +9,15 @@ import ForgeReconciler, {
     Box,
     Button,
     Heading,
+    Inline,
     Link,
+    Lozenge,
     SectionMessage,
     Spinner,
     Stack,
     Text,
     useProductContext,
+    xcss,
 } from '@forge/react';
 
 import { invoke, requestJira } from '@forge/bridge';
@@ -23,15 +26,33 @@ import {
     appendUniqueOperationalEvents,
   getDashboardLoadErrorMessage,
     getIncompleteScanMessage,
+  getLifecycleAppearance,
   getOperationalEventFailureState,
 } from '../domain/governance-ui.js';
 import { searchProjectIssues } from '../services/project-issue-search.js';
 
+// Card styles use Atlassian design tokens only, so the page follows Jira's
+// light and dark themes. They match the issue panel's cards.
+const metricCardStyle = xcss({
+    backgroundColor: 'elevation.surface.raised',
+    boxShadow: 'elevation.shadow.raised',
+    borderRadius: 'border.radius',
+    padding: 'space.200',
+    minWidth: '180px',
+});
+
+const issueCardStyle = xcss({
+    backgroundColor: 'elevation.surface.raised',
+    boxShadow: 'elevation.shadow.raised',
+    borderRadius: 'border.radius',
+    padding: 'space.150',
+});
+
 function Metric({ label, value }) {
     return (
-        <Box padding="space.200">
+        <Box xcss={metricCardStyle}>
             <Stack space="space.050">
-                <Text>{label}</Text>
+                <Text size="small" color="color.text.subtle">{label}</Text>
                 <Heading size="xlarge">{String(value)}</Heading>
             </Stack>
         </Box>
@@ -40,28 +61,31 @@ function Metric({ label, value }) {
 
 function IssueRow({ entry }) {
     return (
-        <Box padding="space.150">
-            <Stack space="space.050">
-                <Text>
-                    <Link href={`/browse/${entry.issueKey}`}>
-                        {entry.issueKey}
-                    </Link>
-                    {' — '}
-                    {entry.summary}
-                </Text>
-
-                <Text>
-                    Lifecycle: {entry.lifecycleStatus}
-                </Text>
-
-                {entry.overdueReasons.length > 0 && (
+        <Box xcss={issueCardStyle}>
+            <Stack space="space.075">
+                <Inline spread="space-between" alignBlock="center" space="space.100">
                     <Text>
-                        Overdue: {entry.overdueReasons.join(', ')}
+                        <Link href={`/browse/${entry.issueKey}`}>
+                            {entry.issueKey}
+                        </Link>
+                        {' \u2014 '}
+                        {entry.summary}
                     </Text>
+                    <Lozenge appearance={getLifecycleAppearance(entry.lifecycleStatus)}>
+                        {entry.lifecycleStatus}
+                    </Lozenge>
+                </Inline>
+                {entry.overdueReasons.length > 0 && (
+                    <Inline space="space.050" shouldWrap>
+                        {entry.overdueReasons.map((reason) => (
+                            <Lozenge key={reason} appearance="removed" isBold>
+                                {reason}
+                            </Lozenge>
+                        ))}
+                    </Inline>
                 )}
-
-                <Text>
-                    Jira workflow status: {entry.jiraStatus}
+                <Text size="small" color="color.text.subtle">
+                    Jira status: {entry.jiraStatus}
                 </Text>
             </Stack>
         </Box>
@@ -436,7 +460,7 @@ const App = () => {
                     </Heading>
 
                     <Box>
-                        <Stack space="space.200">
+                        <Inline space="space.200" shouldWrap>
                             <Metric
                                 label="Issues scanned"
                                 value={metrics.issuesScanned}
@@ -477,7 +501,7 @@ const App = () => {
                                 label="Records with outstanding knowledge"
                                 value={metrics.knowledgeGaps}
                             />
-                        </Stack>
+                        </Inline>
                     </Box>
 
                     <Heading size="large">
@@ -534,7 +558,7 @@ const App = () => {
 
                     {!operationalEventError && (
                         <>
-                            <Stack space="space.100">
+                            <Inline space="space.200" shouldWrap>
                                 <Metric
                                     label="Failed operations in displayed events"
                                     value={operationalEventMetrics.failed}
@@ -554,7 +578,7 @@ const App = () => {
                                     label="Blocked operations in displayed events"
                                     value={operationalEventMetrics.blocked}
                                 />
-                            </Stack>
+                            </Inline>
 
                             {operationalEvents.length === 0 ? (
                                 <Text>

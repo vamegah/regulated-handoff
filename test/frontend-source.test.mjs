@@ -29,6 +29,9 @@ const UI_KIT_COMPONENTS = new Set([
 ]);
 
 const ALLOWED_PACKAGES = new Set(['react', '@forge/react', '@forge/bridge']);
+
+// Non-component exports of @forge/react that the frontend may import.
+const UI_KIT_HELPERS = new Set(['xcss']);
 const SECTION_MESSAGE_APPEARANCES = new Set([
   'information', 'info', 'warning', 'error', 'success', 'discovery',
 ]);
@@ -63,7 +66,7 @@ for (const file of FRONTEND_FILES) {
 
     for (const name of names) {
       // Hooks such as useProductContext are exported by @forge/react too.
-      if (/^use[A-Z]/.test(name)) continue;
+      if (/^use[A-Z]/.test(name) || UI_KIT_HELPERS.has(name)) continue;
       assert.ok(UI_KIT_COMPONENTS.has(name), `${name} is not an allowed UI Kit component`);
     }
   });
