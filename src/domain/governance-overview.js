@@ -7,20 +7,21 @@ import { matchRegulationProfiles } from './interview-profiles.js';
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// Chart colours. The chart takes hex values, so the legend dots use the
-// same values in both light and dark mode.
+// Colours. Each group has an Atlassian chart token (for the legend dots,
+// drawn with UI Kit Box styles) and that token's light-theme hex value (for
+// the chart, which only takes hex), so the dots and the chart match.
 export const STATUS_GROUPS = [
-  { key: 'completed', label: 'Completed', color: '#22A06B', states: ['Synchronized', 'Reviewed - not linked'] },
-  { key: 'in-progress', label: 'In progress', color: '#1D7AFC', states: ['Draft', 'Confluence sync pending', 'Changes requested'] },
-  { key: 'pending-capture', label: 'Pending capture', color: '#8F7EE7', states: ['Capture pending'] },
-  { key: 'awaiting-review', label: 'Awaiting review', color: '#6CC3E0', states: ['Awaiting review', 'Revision awaiting review'] },
+  { key: 'completed', label: 'Completed', color: '#22A06B', token: 'color.chart.green.bold', states: ['Synchronized', 'Reviewed - not linked'] },
+  { key: 'in-progress', label: 'In progress', color: '#4688EC', token: 'color.chart.blue.bold', states: ['Draft', 'Confluence sync pending', 'Changes requested'] },
+  { key: 'pending-capture', label: 'Pending capture', color: '#BF63F3', token: 'color.chart.purple.bold', states: ['Capture pending'] },
+  { key: 'awaiting-review', label: 'Awaiting review', color: '#2898BD', token: 'color.chart.teal.bold', states: ['Awaiting review', 'Revision awaiting review'] },
   // Everything else: no handover yet, needs inspection, unknown record.
-  { key: 'other', label: 'Other / open', color: '#B3B9C4', states: null },
+  { key: 'other', label: 'Other / open', color: '#8C8F97', token: 'color.chart.gray.bold', states: null },
 ];
 
 export const TREND_SERIES = [
-  { key: 'Handover records', color: '#1D7AFC' },
-  { key: 'Lifecycle events', color: '#8F7EE7' },
+  { key: 'Handover records', color: '#4688EC' },
+  { key: 'Lifecycle events', color: '#BF63F3' },
 ];
 
 // Count the scanned issues in each status group, in the fixed legend order.
@@ -40,6 +41,7 @@ export function buildStatusDistribution(entries) {
       key: group.key,
       label: group.label,
       color: group.color,
+      token: group.token,
       count,
       percent: total > 0 ? Math.round((count / total) * 100) : 0,
     };
@@ -150,15 +152,16 @@ export function getRegulationNames(entry) {
   return [...new Set([...fromLabels, ...fromDraft])];
 }
 
-// Dot colour for an event in the timeline, by what kind of event it is.
-export function getEventDotColor(eventName) {
+// Dot colour token for an event in the timeline, by what kind of event it
+// is. The tokens follow Jira's light and dark themes.
+export function getEventDotToken(eventName) {
   const name = String(eventName ?? '');
 
-  if (/CHANGES_REQUESTED|FAILED|CONFLICT/.test(name)) return '#E2483D';
-  if (/PROMOTED|COMPLETED|REVIEWED|SYNCHRONIZED|SYNCED/.test(name)) return '#22A06B';
-  if (/CAPTURE_REQUEST/.test(name)) return '#8F7EE7';
-  if (/CREATED|REVISED|UPDATED/.test(name)) return '#1D7AFC';
-  return '#8590A2';
+  if (/CHANGES_REQUESTED|FAILED|CONFLICT/.test(name)) return 'color.chart.red.bolder';
+  if (/PROMOTED|COMPLETED|REVIEWED|SYNCHRONIZED|SYNCED/.test(name)) return 'color.chart.green.bold';
+  if (/CAPTURE_REQUEST/.test(name)) return 'color.chart.purple.bold';
+  if (/CREATED|REVISED|UPDATED/.test(name)) return 'color.chart.blue.bold';
+  return 'color.chart.gray.bold';
 }
 
 // Short "Dec 4, 2026, 10:01 PM UTC" style text for the timeline and table.

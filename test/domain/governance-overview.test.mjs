@@ -7,9 +7,10 @@ import {
   buildLifecycleTrend,
   buildStatusDistribution,
   formatShortTimestamp,
-  getEventDotColor,
+  getEventDotToken,
   getRegulationNames,
   STATUS_GROUPS,
+  TREND_SERIES,
 } from '../../src/domain/governance-overview.js';
 
 const NOW = Date.parse('2026-12-07T12:00:00.000Z');
@@ -123,12 +124,41 @@ test('regulation names come from labels and the Confluence draft tags', () => {
 });
 
 test('timeline dots use the event kind', () => {
-  assert.equal(getEventDotColor('CAPTURE_REQUEST_CREATED'), '#8F7EE7');
-  assert.equal(getEventDotColor('DRAFT_PROMOTED_TO_EXPERT'), '#22A06B');
-  assert.equal(getEventDotColor('CAPTURE_REQUEST_COMPLETED'), '#22A06B');
-  assert.equal(getEventDotColor('DRAFT_CREATED'), '#1D7AFC');
-  assert.equal(getEventDotColor('REVIEW_CHANGES_REQUESTED'), '#E2483D');
-  assert.equal(getEventDotColor(undefined), '#8590A2');
+  assert.equal(getEventDotToken('CAPTURE_REQUEST_CREATED'), 'color.chart.purple.bold');
+  assert.equal(getEventDotToken('DRAFT_PROMOTED_TO_EXPERT'), 'color.chart.green.bold');
+  assert.equal(getEventDotToken('CAPTURE_REQUEST_COMPLETED'), 'color.chart.green.bold');
+  assert.equal(getEventDotToken('DRAFT_CREATED'), 'color.chart.blue.bold');
+  assert.equal(getEventDotToken('REVIEW_CHANGES_REQUESTED'), 'color.chart.red.bolder');
+  assert.equal(getEventDotToken(undefined), 'color.chart.gray.bold');
+});
+
+// Light-theme values of the installed Atlassian tokens.
+function lightTokenValue(token) {
+  const theme = fs.readFileSync(
+    new URL('../../node_modules/@atlaskit/tokens/dist/esm/artifacts/themes/atlassian-light.js', import.meta.url),
+    'utf8'
+  );
+  const css = '--ds-' + token.replace(/^color\./, '').replace(/\./g, '-');
+  const match = theme.match(new RegExp(css.replace(/[-]/g, '\\-') + ':\\s*(#[0-9A-Fa-f]{6})'));
+  return match ? match[1].toUpperCase() : null;
+}
+
+test('every dot token exists and the chart hex matches its token', () => {
+  // A token missing from the installed set renders nothing; this was seen
+  // live when the dots were drawn with a hex colour prop.
+  for (const group of STATUS_GROUPS) {
+    assert.equal(lightTokenValue(group.token), group.color.toUpperCase(), group.label);
+  }
+  for (const name of ['CAPTURE_REQUEST_CREATED', 'DRAFT_CREATED', 'CHANGES_REQUESTED', 'COMPLETED', 'OTHER']) {
+    assert.ok(lightTokenValue(getEventDotToken(name)), name);
+  }
+});
+
+test('trend colours match the blue and purple chart tokens', () => {
+  assert.deepEqual(
+    TREND_SERIES.map((series) => series.color),
+    [lightTokenValue('color.chart.blue.bold'), lightTokenValue('color.chart.purple.bold')]
+  );
 });
 
 test('short timestamps are in UTC with a 12-hour clock', () => {

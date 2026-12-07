@@ -44,7 +44,7 @@ import {
     buildLifecycleTrend,
     buildStatusDistribution,
     formatShortTimestamp,
-    getEventDotColor,
+    getEventDotToken,
     getRegulationNames,
     TREND_SERIES,
 } from '../domain/governance-overview.js';
@@ -86,16 +86,20 @@ const metricHighlightStyle = xcss({
 });
 
 const metricIconStyle = xcss({
-    backgroundColor: 'color.background.neutral',
+    backgroundColor: 'color.background.accent.blue.subtlest',
     borderRadius: 'radius.medium',
     padding: 'space.075',
 });
 
-const dotStyle = xcss({
+// Plain object: it is combined with a colour token per dot.
+const dotStyle = {
     width: '10px',
     height: '10px',
     borderRadius: 'radius.full',
-});
+};
+
+const chartColumnStyle = xcss({ width: '52%', minWidth: '180px' });
+const legendColumnStyle = xcss({ width: '42%', minWidth: '160px' });
 
 const eventCardStyle = xcss({
     backgroundColor: 'elevation.surface',
@@ -115,7 +119,7 @@ function CardHeader({ icon, title, children }) {
     return (
         <Inline spread="space-between" alignBlock="center" space="space.100">
             <Inline space="space.100" alignBlock="center">
-                <Icon glyph={icon} label="" />
+                <Icon glyph={icon} label="" color="color.icon.brand" />
                 <Heading size="small">{title}</Heading>
             </Inline>
             {children}
@@ -129,7 +133,12 @@ function MetricCard({ icon, label, value, highlight = false }) {
         <Box xcss={highlight ? metricHighlightStyle : metricStyle}>
             <Inline space="space.150" alignBlock="start">
                 <Box xcss={metricIconStyle}>
-                    <Icon glyph={icon} label={label} size="small" />
+                    <Icon
+                        glyph={icon}
+                        label={label}
+                        size="small"
+                        color={highlight ? 'color.icon.warning' : 'color.icon.brand'}
+                    />
                 </Box>
                 <Stack space="space.050">
                     <Text size="small" color="color.text.subtle">{label}</Text>
@@ -140,17 +149,17 @@ function MetricCard({ icon, label, value, highlight = false }) {
     );
 }
 
-// A coloured dot for the chart legend and the event timeline. The colour is
-// a hex value so it matches the chart; the same value is used in dark mode.
-function Dot({ color }) {
-    return <Box xcss={dotStyle} backgroundColor={{ light: color, dark: color }} />;
+// A coloured dot for the chart legend and the event timeline, drawn with an
+// Atlassian chart token so it follows the light and dark themes.
+function Dot({ token }) {
+    return <Box xcss={{ ...dotStyle, backgroundColor: token }} />;
 }
 
 function LegendRow({ group }) {
     return (
         <Inline spread="space-between" alignBlock="center" space="space.200">
             <Inline space="space.100" alignBlock="center">
-                <Dot color={group.color} />
+                <Dot token={group.token} />
                 <Text size="small">{group.label}</Text>
             </Inline>
             <Text size="small" weight="medium">
@@ -179,7 +188,7 @@ function EventTimeline({ events }) {
                     alignBlock="start"
                 >
                     <Box paddingBlockStart="space.050">
-                        <Dot color={getEventDotColor(event.event)} />
+                        <Dot token={getEventDotToken(event.event)} />
                     </Box>
                     <Stack space="space.025">
                         <Text size="small" weight="semibold">
@@ -557,15 +566,13 @@ const App = () => {
             {/* Header: title, project, purpose, last refresh and the refresh button */}
             <Inline spread="space-between" alignBlock="start" space="space.200" shouldWrap>
                 <Stack space="space.100">
+                    {/* Jira shows the page title above this, from the manifest. */}
                     <Inline space="space.100" alignBlock="center">
-                        <Heading size="xlarge">Handover Governance</Heading>
+                        <Lozenge>Project: {projectKey}</Lozenge>
                         <Tooltip content="Lifecycle and operational monitoring for this project. Read-only.">
-                            <Icon glyph="info" label="About this page" />
+                            <Icon glyph="info" label="About this page" size="small" />
                         </Tooltip>
                     </Inline>
-                    <Box>
-                        <Lozenge>Project: {projectKey}</Lozenge>
-                    </Box>
                     <Text color="color.text.subtle">
                         Read-only lifecycle and operational monitoring. No
                         handover records are changed by this dashboard.
@@ -574,9 +581,12 @@ const App = () => {
 
                 <Inline space="space.150" alignBlock="center">
                     {lastRefreshed && (
-                        <Text size="small" color="color.text.subtle">
-                            Last refreshed: {formatShortTimestamp(lastRefreshed)}
-                        </Text>
+                        <Inline space="space.050" alignBlock="center">
+                            <Icon glyph="refresh" label="" size="small" color="color.icon.subtle" />
+                            <Text size="small" color="color.text.subtle">
+                                Last refreshed: {formatShortTimestamp(lastRefreshed)}
+                            </Text>
+                        </Inline>
                     )}
                     <Button
                         appearance="primary"
@@ -662,25 +672,31 @@ const App = () => {
                                                     {metrics.issuesScanned} issues
                                                 </Text>
                                             </CardHeader>
-                                            {overview.chartData.length > 0 ? (
-                                                <PieChart
-                                                    data={overview.chartData}
-                                                    labelAccessor="label"
-                                                    valueAccessor="count"
-                                                    colorAccessor="label"
-                                                    colorPalette={overview.chartPalette}
-                                                    height={220}
-                                                    hideMenu
-                                                    showBorder={false}
-                                                />
-                                            ) : (
-                                                <Text color="color.text.subtle">No issues were scanned.</Text>
-                                            )}
-                                            <Stack space="space.075">
-                                                {overview.distribution.map((group) => (
-                                                    <LegendRow key={group.key} group={group} />
-                                                ))}
-                                            </Stack>
+                                            <Inline space="space.200" alignBlock="center" shouldWrap>
+                                                <Box xcss={chartColumnStyle}>
+                                                    {overview.chartData.length > 0 ? (
+                                                        <PieChart
+                                                            data={overview.chartData}
+                                                            labelAccessor="label"
+                                                            valueAccessor="count"
+                                                            colorAccessor="label"
+                                                            colorPalette={overview.chartPalette}
+                                                            height={220}
+                                                            hideMenu
+                                                            showBorder={false}
+                                                        />
+                                                    ) : (
+                                                        <Text color="color.text.subtle">No issues were scanned.</Text>
+                                                    )}
+                                                </Box>
+                                                <Box xcss={legendColumnStyle}>
+                                                    <Stack space="space.100">
+                                                        {overview.distribution.map((group) => (
+                                                            <LegendRow key={group.key} group={group} />
+                                                        ))}
+                                                    </Stack>
+                                                </Box>
+                                            </Inline>
                                         </Stack>
                                     </Box>
                                 </Inline>
@@ -755,9 +771,10 @@ const App = () => {
 
                                     <Box xcss={narrowCardStyle}>
                                         <Stack space="space.150">
-                                            <CardHeader icon="list" title="Recent lifecycle events">
+                                            <CardHeader icon="recent" title="Recent lifecycle events">
                                                 <Button
                                                     appearance="subtle"
+                                                    iconAfter="arrow-right"
                                                     onClick={() => setSelectedTab(TAB_LIFECYCLE_EVENTS)}
                                                 >
                                                     View all events
@@ -786,7 +803,7 @@ const App = () => {
                         <Box paddingBlockStart="space.200">
                             <Box xcss={fullCardStyle}>
                                 <Stack space="space.150">
-                                    <CardHeader icon="list" title="Lifecycle events" />
+                                    <CardHeader icon="recent" title="Lifecycle events" />
                                     <Text size="small" color="color.text.subtle">
                                         The latest {dashboard.recentEvents.length} audit entries
                                         from the scanned handover records, newest first.

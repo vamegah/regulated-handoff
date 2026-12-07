@@ -18,6 +18,10 @@ modules:
   jira:projectPage:
     - key: handover-governance-dashboard
       resource: governance
+      # The page calls invoke('getProjectOperationalEvents'); without a
+      # resolver here that call fails and the event feed shows as unavailable.
+      resolver:
+        function: resolver
       render: native
       title: Handover Governance
 

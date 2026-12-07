@@ -182,6 +182,36 @@ test('required inputs are documented for the agent', () => {
   }
 });
 
+test('every UI module whose page calls invoke() has a resolver', () => {
+  // The governance page called invoke() without a resolver on its module, so
+  // the operational event feed always showed as unavailable on the live site.
+  const resourcePath = new Map(manifest.resources.map((item) => [item.key, item.path]));
+
+  for (const moduleType of ['jira:issuePanel', 'jira:projectPage']) {
+    for (const item of modules[moduleType]) {
+      const source = fs.readFileSync(path.join(root, resourcePath.get(item.resource)), 'utf8');
+
+      if (/\binvoke\(/.test(source)) {
+        assert.ok(item.resolver?.function, `${item.key} calls invoke() but has no resolver`);
+        assert.ok(functionByKey.has(item.resolver.function), `${item.key} resolver function is unknown`);
+      }
+    }
+  }
+});
+
+test('every resolver function a page invokes is defined by the resolver', () => {
+  const resolverSource = fs.readFileSync(path.join(root, 'src/resolvers/index.js'), 'utf8');
+  const defined = new Set([...resolverSource.matchAll(/resolver\.define\(\s*'([^']+)'/g)].map((match) => match[1]));
+
+  for (const file of ['src/frontend/index.jsx', 'src/frontend/governance.jsx']) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+
+    for (const [, key] of source.matchAll(/invoke\(\s*'([^']+)'/g)) {
+      assert.ok(defined.has(key), `${file} invokes ${key}, which the resolver does not define`);
+    }
+  }
+});
+
 test('the trigger listens only for issue updates and ignores its own writes', () => {
   assert.equal(modules.trigger.length, 1);
   assert.deepEqual(modules.trigger[0].events, ['avi:jira:updated:issue']);
