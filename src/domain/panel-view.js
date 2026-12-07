@@ -252,7 +252,9 @@ export function describeHandoverStage(record, pendingCapture) {
 
   const isPending = pendingCapture?.status === 'pending';
   const done = {
-    requested: isPending || Boolean(record),
+    // The interview is done once answers exist. A pending request means it
+    // has been asked for but not held, so the interview step is current.
+    requested: Boolean(record),
     captured: isExpertRecord,
     confluence: Boolean(record?.confluence?.pageId),
     reviewed: isExpertRecord && record.reviewStatus === 'reviewed',

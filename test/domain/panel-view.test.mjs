@@ -126,11 +126,13 @@ test('a new issue is not started and the interview is the current step', () => {
   ]);
 });
 
-test('a pending request moves the current step to capture', () => {
+test('a pending request keeps the interview as the current step', () => {
+  // Seen live: the tracker showed the interview as done while it was only
+  // requested. It is done once answers are saved.
   const stage = describeHandoverStage(null, { status: 'pending' });
 
   assert.deepEqual(stage.status, { label: 'Interview pending', appearance: 'moved' });
-  assert.deepEqual(stepStatuses(stage).slice(0, 2), ['requested:visited', 'captured:current']);
+  assert.deepEqual(stepStatuses(stage).slice(0, 2), ['requested:current', 'captured:unvisited']);
 });
 
 test('a panel draft is shown as a draft, not as captured', () => {

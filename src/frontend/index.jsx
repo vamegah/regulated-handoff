@@ -77,31 +77,57 @@ function CardTitle({ icon, title }) {
   );
 }
 
-// One of the five answers: number, title, question and status on one line,
-// with the answer below when the row is open.
+// Column widths for the answer rows. The title and status columns are fixed,
+// so the status never wraps; the question takes the space left over.
+const rowTitleStyle = xcss({ width: '190px', minWidth: '190px' });
+const rowQuestionStyle = xcss({ flexGrow: '1', minWidth: '160px' });
+const rowStatusStyle = xcss({ width: '130px', minWidth: '130px' });
+
+// An empty circle for a section that is not started.
+const emptyCircleStyle = xcss({
+  width: '14px',
+  height: '14px',
+  borderRadius: 'radius.full',
+  borderStyle: 'solid',
+  borderWidth: 'border.width.selected',
+  borderColor: 'color.border.bold',
+});
+
+function StatusMark({ status }) {
+  if (status.key === 'not-started') {
+    return <Box xcss={emptyCircleStyle} />;
+  }
+
+  return <Icon glyph={status.icon} label="" size="small" color={status.iconColor} />;
+}
+
+// One of the five answers on one line: number, title, question, status and
+// the open or close button. The answer shows below when the row is open.
 function SectionRow({ number, field, question, status, isOpen, onToggle, children }) {
   return (
     <Box xcss={sectionRowStyle}>
       <Stack space="space.150">
-        <Inline spread="space-between" alignBlock="center" space="space.100">
-          <Inline space="space.150" alignBlock="center">
-            <Badge appearance="primary">{number}</Badge>
-            <Stack space="space.025">
-              <Text weight="semibold">{field.label}</Text>
-              <Text size="small" color="color.text.subtle">{question}</Text>
-            </Stack>
-          </Inline>
-          <Inline space="space.100" alignBlock="center">
-            <Icon glyph={status.icon} label="" size="small" color={status.iconColor} />
-            <Text size="small">{status.label}</Text>
-            <Button
-              appearance="subtle"
-              iconBefore={isOpen ? 'chevron-up' : 'chevron-down'}
-              onClick={onToggle}
-            >
-              {isOpen ? 'Hide' : 'Show'}
-            </Button>
-          </Inline>
+        <Inline space="space.150" alignBlock="center" shouldWrap>
+          <Badge appearance="primary">{number}</Badge>
+          <Box xcss={rowTitleStyle}>
+            <Text weight="semibold">{field.label}</Text>
+          </Box>
+          <Box xcss={rowQuestionStyle}>
+            <Text size="small" color="color.text.subtle">{question}</Text>
+          </Box>
+          <Box xcss={rowStatusStyle}>
+            <Inline space="space.075" alignBlock="center">
+              <StatusMark status={status} />
+              <Text size="small">{status.label}</Text>
+            </Inline>
+          </Box>
+          <Button
+            appearance="subtle"
+            iconBefore={isOpen ? 'chevron-up' : 'chevron-down'}
+            onClick={onToggle}
+          >
+            {isOpen ? 'Hide' : 'Show'}
+          </Button>
         </Inline>
         {isOpen ? children : null}
       </Stack>
@@ -576,7 +602,7 @@ const App = () => {
         <Stack space="space.150">
           <Stack space="space.050">
             <CardTitle
-              icon="editor-panel"
+              icon="comment"
               title={isRecordLocked ? 'Expert answers' : 'Draft the five answers'}
             />
             <Text size="small" color="color.text.subtle">
