@@ -7,7 +7,9 @@ import ForgeReconciler, {
   Heading,
   Icon,
   Inline,
+  Link,
   Lozenge,
+  ProgressBar,
   ProgressTracker,
   SectionMessage,
   Spinner,
@@ -16,6 +18,7 @@ import ForgeReconciler, {
   TagGroup,
   Text,
   TextArea,
+  User,
   xcss,
 } from '@forge/react';
 import { requestJira, rovo, view } from '@forge/bridge';
@@ -25,6 +28,10 @@ import { startManualCaptureRequest } from '../services/capture-requests.js';
 import { readIssueClassification } from '../services/issue-classification.js';
 import { readTextInputValue } from '../domain/form-input.js';
 import {
+  buildActivityFeed,
+  countAnsweredSections,
+  describeAgentStatus,
+  describeArtifacts,
   describeExpertRecord,
   describeHandoverStage,
   describePendingRequest,
@@ -47,6 +54,25 @@ const cardStyle = xcss({
   borderRadius: 'radius.medium',
   padding: 'space.200',
 });
+
+// Two cards side by side at the bottom; they stack on narrow screens.
+const progressColumnStyle = xcss({ width: '200px', minWidth: '200px' });
+
+const halfCardStyle = xcss({
+  backgroundColor: 'elevation.surface.raised',
+  boxShadow: 'elevation.shadow.raised',
+  borderRadius: 'radius.medium',
+  padding: 'space.200',
+  width: '48%',
+  minWidth: '260px',
+});
+
+// Plain object: combined with a colour token per activity dot.
+const activityDotStyle = {
+  width: '8px',
+  height: '8px',
+  borderRadius: 'radius.full',
+};
 
 const sectionRowStyle = xcss({
   backgroundColor: 'elevation.surface',
@@ -435,6 +461,13 @@ const App = () => {
 
   const pending = describePendingRequest(pendingCapture);
   const recordSummary = describeExpertRecord(existingRecord);
+  // Shown inside this panel because the issue view's sidebar does not show
+  // app panels in every Jira project type (it did not in Jira Service
+  // Management on the demo site).
+  const answeredCount = countAnsweredSections(existingRecord?.sections);
+  const agentStatus = describeAgentStatus(existingRecord, pendingCapture);
+  const artifacts = describeArtifacts(existingRecord);
+  const activity = buildActivityFeed(existingRecord, pendingCapture, 5);
   const stage = describeHandoverStage(existingRecord, pendingCapture);
   const profileText = interviewProfile
     ? describeInterviewProfile(interviewProfile)
@@ -600,19 +633,34 @@ const App = () => {
       {/* The five answers, one row each */}
       <Box xcss={cardStyle}>
         <Stack space="space.150">
-          <Stack space="space.050">
-            <CardTitle
-              icon="comment"
-              title={isRecordLocked ? 'Expert answers' : 'Draft the five answers'}
-            />
-            <Text size="small" color="color.text.subtle">
-              {isRecordLocked
-                ? 'Read-only. Changes go through the authorised revision workflow.'
-                : isEditableDraft
-                  ? 'A saved draft is loaded. It is not yet expert-confirmed.'
-                  : 'Optional. The Rovo interview fills these in and asks the expert to confirm them.'}
-            </Text>
-          </Stack>
+          <Inline spread="space-between" alignBlock="start" space="space.200" shouldWrap>
+            <Stack space="space.050">
+              <CardTitle
+                icon="comment"
+                title={isRecordLocked ? 'Expert answers' : 'Draft the five answers'}
+              />
+              <Text size="small" color="color.text.subtle">
+                {isRecordLocked
+                  ? 'Read-only. Changes go through the authorised revision workflow.'
+                  : isEditableDraft
+                    ? 'A saved draft is loaded. It is not yet expert-confirmed.'
+                    : 'Optional. The Rovo interview fills these in and asks the expert to confirm them.'}
+              </Text>
+            </Stack>
+            {/* Saved sections only, so unsaved typing does not count. */}
+            <Box xcss={progressColumnStyle}>
+              <Stack space="space.050">
+                <Text size="small" weight="semibold">
+                  {answeredCount}/{HANDOVER_FIELDS.length} sections answered
+                </Text>
+                <ProgressBar
+                  value={answeredCount / HANDOVER_FIELDS.length}
+                  appearance={answeredCount === HANDOVER_FIELDS.length ? 'success' : 'default'}
+                  ariaLabel={`${answeredCount} of ${HANDOVER_FIELDS.length} sections answered`}
+                />
+              </Stack>
+            </Box>
+          </Inline>
 
           {HANDOVER_FIELDS.map((field, index) => {
             const status = getSectionStatus(savedSections[field.name], form[field.name]);
@@ -687,6 +735,61 @@ const App = () => {
           ) : null}
         </Stack>
       </Box>
+
+      {/* Status and recent activity, side by side */}
+      <Inline space="space.200" alignBlock="stretch" shouldWrap>
+        <Box xcss={halfCardStyle}>
+          <Stack space="space.150">
+            <CardTitle icon="page" title="Handover status" />
+            <Inline spread="space-between" alignBlock="center" space="space.100">
+              <Stack space="space.025">
+                <Text size="small" weight="semibold">Expert Handover agent</Text>
+                <Text size="small" color="color.text.subtle">{agentStatus.detail}</Text>
+              </Stack>
+              <Lozenge appearance={agentStatus.appearance}>{agentStatus.label}</Lozenge>
+            </Inline>
+            {artifacts.map((item) => (
+              <Inline key={item.key} spread="space-between" alignBlock="center" space="space.100">
+                <Inline space="space.075" alignBlock="center">
+                  <Icon glyph={item.key === 'confluence' ? 'page' : 'document'} label="" size="small" />
+                  {item.href ? (
+                    <Link href={item.href} openNewTab>{item.label}</Link>
+                  ) : (
+                    <Text size="small">{item.label}</Text>
+                  )}
+                </Inline>
+                <Lozenge appearance={item.appearance}>{item.status}</Lozenge>
+              </Inline>
+            ))}
+          </Stack>
+        </Box>
+
+        <Box xcss={halfCardStyle}>
+          <Stack space="space.150">
+            <CardTitle icon="recent" title="Activity" />
+            {activity.length === 0 ? (
+              <Text size="small" color="color.text.subtle">No handover activity yet.</Text>
+            ) : (
+              activity.map((item) => (
+                <Inline key={item.key} space="space.100" alignBlock="start">
+                  <Box paddingBlockStart="space.050">
+                    <Box xcss={{ ...activityDotStyle, backgroundColor: item.token }} />
+                  </Box>
+                  <Stack space="space.025">
+                    <Text size="small" weight="semibold">{item.title}</Text>
+                    {item.actor ? (
+                      <Text size="small" color="color.text.subtle">
+                        by <User accountId={item.actor} />
+                      </Text>
+                    ) : null}
+                    <Text size="small" color="color.text.subtlest">{item.time}</Text>
+                  </Stack>
+                </Inline>
+              ))
+            )}
+          </Stack>
+        </Box>
+      </Inline>
 
       {/* One line instead of a warning box: what this record is not */}
       <Text size="small" color="color.text.subtlest">

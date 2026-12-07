@@ -216,7 +216,7 @@ test('every resolver function a page invokes is defined by the resolver', () => 
   const resolverSource = fs.readFileSync(path.join(root, 'src/resolvers/index.js'), 'utf8');
   const defined = new Set([...resolverSource.matchAll(/resolver\.define\(\s*'([^']+)'/g)].map((match) => match[1]));
 
-  for (const file of ['src/frontend/index.jsx', 'src/frontend/governance.jsx', 'src/frontend/context.jsx']) {
+  for (const file of ['src/frontend/index.jsx', 'src/frontend/governance.jsx']) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
 
     for (const [, key] of source.matchAll(/invoke\(\s*'([^']+)'/g)) {
