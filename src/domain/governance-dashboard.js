@@ -76,6 +76,9 @@ export function buildDashboard(issues, now = Date.now()) {
       summary: issue.fields?.summary || 'Untitled issue',
       jiraStatus: issue.fields?.status?.name || 'Unknown',
       updatedAt: issue.fields?.updated || null,
+      labels: Array.isArray(issue.fields?.labels)
+        ? issue.fields.labels.filter((label) => typeof label === 'string')
+        : [],
       record,
       captureRequest,
       lifecycleStatus,

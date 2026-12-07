@@ -30,6 +30,8 @@ export async function searchProjectIssues(projectKey, requestJira) {
         'summary',
         'status',
         'updated',
+        // Labels name the compliance standard shown on the dashboard.
+        'labels',
       ],
       properties: [
         RECORD_PROPERTY_KEY,

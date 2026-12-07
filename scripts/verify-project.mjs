@@ -113,6 +113,7 @@ const sourceFiles = [
   'src/domain/form-input.js',
   'src/domain/invocation-context.js',
   'src/domain/panel-view.js',
+  'src/domain/governance-overview.js',
   'src/domain/interview-profiles.js',
   'src/resolvers/index.js',
   'src/services/confluence.js',

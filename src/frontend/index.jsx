@@ -39,13 +39,13 @@ import {
 const cardStyle = xcss({
   backgroundColor: 'elevation.surface.raised',
   boxShadow: 'elevation.shadow.raised',
-  borderRadius: 'border.radius',
+  borderRadius: 'radius.medium',
   padding: 'space.200',
 });
 
 const sectionStyle = xcss({
   backgroundColor: 'elevation.surface.sunken',
-  borderRadius: 'border.radius',
+  borderRadius: 'radius.medium',
   padding: 'space.150',
 });
 
