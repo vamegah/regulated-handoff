@@ -40,7 +40,7 @@ It returns:
 | Field | Meaning |
 | --- | --- |
 | `success` | `false` when the request failed. Read `message`. |
-| `issueNotFound` | `true` when the issue does not exist or the user cannot see it. Ask the user to check the key. |
+| `issueNotFound` | `true` when the issue does not exist or the user cannot see it. `success` is still `true`, and no record is returned. Ask the user to check the key. |
 | `hasHandover` | `true` when a saved record exists. |
 | `handover` | The record, when one exists (see below). |
 | `pendingCapture` | An interview request that has not been answered yet, or `null`. |

@@ -135,12 +135,17 @@ test('context query reports a missing or hidden issue instead of default questio
     }
   );
 
-  assert.equal(result.success, false);
+  // success stays true: the external MCP endpoint dropped the connection
+  // on a `success: false` result for a missing issue (seen live on CLSD-9999).
+  assert.equal(result.success, true);
   assert.equal(result.issueNotFound, true);
   assert.equal(result.issueKey, 'CLSD-999');
   assert.match(result.message, /CLSD-999 was not found/);
-  assert.equal('interviewProfile' in result, false);
-  assert.equal(result.captureRequired, undefined);
+  assert.equal(result.hasHandover, false);
+  assert.equal(result.handover, null);
+  assert.equal(result.interviewProfile, null);
+  assert.equal(result.pendingCapture, null);
+  assert.equal(result.captureRequired, false);
   assert.deepEqual(warnings[0], ['Issue not found or not visible to the user:', 'CLSD-999']);
 });
 
