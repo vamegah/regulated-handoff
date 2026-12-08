@@ -60,6 +60,23 @@ export function buildPageBody(record, regulationTags = []) {
   `;
 }
 
+// Confluence returns page links relative to its own base (`.../wiki`), for
+// example `/pages/resumedraft.action?draftId=1` or `/spaces/QMS/pages/1`.
+// Jira and Confluence share the site's host, so prefixing `/wiki` gives a
+// same-site path that works from the Jira issue panel. Anything that is not
+// a relative path (an absolute URL, `//host`, `javascript:`) is rejected, so
+// a stored value can never send a user to another site.
+export function toSiteConfluencePath(value) {
+  if (typeof value !== 'string') return null;
+
+  const path = value.trim();
+
+  if (!path.startsWith('/') || path.startsWith('//')) return null;
+  if (path === '/wiki' || path.startsWith('/wiki/')) return path;
+
+  return `/wiki${path}`;
+}
+
 export function validateSpaceId(spaceId) {
   const value = String(spaceId ?? '').trim();
 

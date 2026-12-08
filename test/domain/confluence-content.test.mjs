@@ -4,6 +4,7 @@ import test from 'node:test';
 import {
   normalizeRegulationTags,
   renderHandoverPageBody,
+  toSiteConfluencePath,
   validatePageId,
   validateSpaceId,
 } from '../../src/domain/confluence-content.js';
@@ -90,5 +91,29 @@ test('space and page ID validators accept numeric IDs and reject unsafe paths', 
   for (const invalid of ['', 'ABC', '../12', '1?expand=body', null]) {
     assert.throws(() => validateSpaceId(invalid), /numeric Confluence space ID/);
     assert.throws(() => validatePageId(invalid), /numeric Confluence page ID/);
+  }
+});
+
+test('Confluence links are turned into same-site /wiki paths', () => {
+  // The value stored for CLSD-6 on the demo site: relative to /wiki.
+  assert.equal(
+    toSiteConfluencePath('/pages/resumedraft.action?draftId=5570562&draftShareId=e4620529'),
+    '/wiki/pages/resumedraft.action?draftId=5570562&draftShareId=e4620529'
+  );
+  assert.equal(toSiteConfluencePath('/spaces/QMS/pages/456/Title'), '/wiki/spaces/QMS/pages/456/Title');
+  // Already prefixed: unchanged.
+  assert.equal(toSiteConfluencePath('/wiki/spaces/QMS/pages/456'), '/wiki/spaces/QMS/pages/456');
+  assert.equal(toSiteConfluencePath('  /wiki/x  '), '/wiki/x');
+});
+
+test('anything that is not a same-site path is rejected', () => {
+  for (const value of [
+    undefined, null, '', 42,
+    'https://evil.example/wiki/x',
+    '//evil.example/x',
+    'javascript:alert(1)',
+    'wiki/spaces/QMS',
+  ]) {
+    assert.equal(toSiteConfluencePath(value), null, String(value));
   }
 });

@@ -129,6 +129,25 @@ test('publish action creates a draft page and links it to the unchanged Jira rec
   assert.equal(harness.calls.some((call) => call.type === 'lock-delete'), true);
 });
 
+test('publish logs one success line with the issue key and page ID only', async () => {
+  const lines = [];
+  const harness = createHarness({ record: makeRecord() });
+  harness.dependencies.logger = { error() {}, log: (...args) => lines.push(args) };
+
+  await publishHandoverToConfluenceImpl(publishPayload(), { accountId: 'expert-1' }, harness.dependencies);
+
+  assert.deepEqual(lines, [['Confluence draft created and linked:', 'REG-42', '123']]);
+});
+
+test('a logger that throws does not turn a completed publish into a failure', async () => {
+  const harness = createHarness({ record: makeRecord() });
+  harness.dependencies.logger = { error() {}, log() { throw new Error('log sink down'); } };
+
+  const result = await publishHandoverToConfluenceImpl(publishPayload(), { accountId: 'expert-1' }, harness.dependencies);
+
+  assert.equal(result.success, true);
+});
+
 test('publish action returns the existing page without creating a duplicate', async () => {
   const harness = createHarness({
     record: makeRecord({ confluence: { pageId: 'already-linked', webUrl: '/existing', syncStatus: 'synced' } }),

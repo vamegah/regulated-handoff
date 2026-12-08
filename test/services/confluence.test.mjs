@@ -318,3 +318,23 @@ test('updateHandoverConfluenceDraft reports Confluence rejection without leaking
   );
   assert.equal(logger.errors.length, 1);
 });
+
+test('createHandoverDraft stores the draft link as a same-site /wiki path', async () => {
+  const result = await createHandoverDraft({
+    record: makeRecord(),
+    spaceId: '360449',
+  }, {
+    routeBuilder,
+    requestConfluence: async () => makeResponse({
+      id: '5570562',
+      title: 'Expert Handover - REG-42',
+      status: 'draft',
+      spaceId: '360449',
+      version: { number: 1 },
+      // What Confluence returned for the demo-site draft: relative to /wiki.
+      _links: { webui: '/pages/resumedraft.action?draftId=5570562&draftShareId=abc' },
+    }),
+  });
+
+  assert.equal(result.webUrl, '/wiki/pages/resumedraft.action?draftId=5570562&draftShareId=abc');
+});
