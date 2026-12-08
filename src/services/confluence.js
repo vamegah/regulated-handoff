@@ -160,7 +160,10 @@ export async function updateHandoverConfluenceDraft({
             value: body,
         },
         version: {
-            number: expectedVersion + 1,
+            // Confluence keeps a draft at one version and rejects any other
+            // number ("DRAFT pages do not support multiple versions.
+            // Expected version: [1]"). Only drafts are ever updated here.
+            number: expectedVersion,
             message: versionMessage,
             minorEdit: false,
         },

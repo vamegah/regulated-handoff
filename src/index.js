@@ -19,6 +19,7 @@ import {
 import {
   buildSynchronizationDiff,
   getSyncOperationId,
+  normalizeStorageForComparison,
 } from './domain/confluence-sync.js';
 import { toSiteConfluencePath } from './domain/confluence-content.js';
 import {
@@ -1991,7 +1992,7 @@ export async function synchronizeHandoverToConfluenceImpl(payload, context, depe
     // but did not finish writing Jira synchronization metadata.
     const previousAttemptAlreadyUpdatedPage =
       page.version?.message === versionMessage &&
-      page.body?.storage?.value === diff.desiredBody;
+      !diff.bodyChanged;
 
     if (
       !previousAttemptAlreadyUpdatedPage &&
@@ -2093,13 +2094,12 @@ export async function synchronizeHandoverToConfluenceImpl(payload, context, depe
       record.confluence.pageId
     );
 
+    // Confirm by what the page says, not its exact HTML or version message:
+    // Confluence reformats the stored HTML and a draft keeps one version.
     if (
       verifiedPage.status !== 'draft' ||
-      verifiedPage.body?.storage?.value !== diff.desiredBody ||
-      (
-        diff.bodyChanged &&
-        verifiedPage.version?.message !== versionMessage
-      )
+      normalizeStorageForComparison(verifiedPage.body?.storage?.value) !==
+        normalizeStorageForComparison(diff.desiredBody)
     ) {
       retainLock = true;
 

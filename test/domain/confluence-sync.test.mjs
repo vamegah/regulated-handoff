@@ -105,3 +105,23 @@ test('getSyncOperationId is deterministic for a record version and actor', () =>
     getSyncOperationId('REG-42', 5, 'expert-1')
   );
 });
+
+test('page text comparison ignores Confluence reformatting', async () => {
+  const { normalizeStorageForComparison: text } = await import('../../src/domain/confluence-sync.js');
+  const sent = '<h1>Expert Handover \u2014 CLSD-6</h1>\n    <p>It has not been\n      independently verified.<br/>Second line</p>\n    <hr/>';
+  const stored = '<h1>Expert Handover &mdash; CLSD-6</h1><p>It has not been independently verified.<br />Second&nbsp;line</p><hr />';
+
+  assert.equal(text(sent), text(stored));
+  assert.equal(text('<p>&#8212; &#x2014;</p>'), '\u2014 \u2014');
+});
+
+test('page text comparison still sees every real change', async () => {
+  const { normalizeStorageForComparison: text } = await import('../../src/domain/confluence-sync.js');
+  const base = '<h2>4. Verification evidence</h2><p>See SYNTH-VAL-004.</p><p><strong>Captured at:</strong> 2026-12-05</p>';
+
+  assert.notEqual(text(base), text(base.replace('SYNTH-VAL-004', 'SYNTH-VAL-005')));
+  assert.notEqual(text(base), text(base.replace('2026-12-05', '2026-12-06')));
+  // A paragraph split is a different page, not formatting.
+  assert.notEqual(text('<p>a b</p>'), text('<p>a</p><p>b</p>'));
+  assert.equal(text(undefined), '');
+});
