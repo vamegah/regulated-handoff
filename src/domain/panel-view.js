@@ -3,6 +3,7 @@
 
 import { TRIGGER_MANUAL_PANEL } from './capture-request.js';
 import { getEventDotToken } from './governance-overview.js';
+import { toSiteConfluencePath } from './confluence-content.js';
 
 // The five handover sections as shown in the issue panel and the sidebar.
 // `description` is the standard question; the panel shows the tailored
@@ -148,10 +149,9 @@ export function describeArtifacts(record) {
       label: 'Handover draft (Confluence)',
       status: pageId ? 'Linked' : 'Not created',
       appearance: pageId ? 'success' : 'default',
-      // A relative Confluence link on the same site, when one is stored.
-      href: pageId && typeof record.confluence.webUrl === 'string' && record.confluence.webUrl.startsWith('/')
-        ? record.confluence.webUrl
-        : null,
+      // A same-site Confluence path. Records saved before this fix hold the
+      // link without its /wiki prefix, so it is added here too.
+      href: pageId ? toSiteConfluencePath(record.confluence.webUrl) : null,
     },
     { key: 'record', label: 'Expert interview record', ...recordStatus, href: null },
   ];

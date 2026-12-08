@@ -3,6 +3,7 @@ import api, { route } from '@forge/api';
 import {
     buildPageBody,
     normalizeRegulationTags,
+    toSiteConfluencePath,
     validatePageId,
     validateSpaceId,
 } from '../domain/confluence-content.js';
@@ -72,7 +73,8 @@ export async function createHandoverDraft({
         status: page.status,
         spaceId: page.spaceId,
         version: page.version?.number ?? null,
-        webUrl: page._links?.webui || null,
+        // Stored as a same-site /wiki path so links work from Jira.
+        webUrl: toSiteConfluencePath(page._links?.webui),
         regulationTags: tags,
     };
 }

@@ -20,6 +20,7 @@ import {
   buildSynchronizationDiff,
   getSyncOperationId,
 } from './domain/confluence-sync.js';
+import { toSiteConfluencePath } from './domain/confluence-content.js';
 import {
   createHandoverDraft,
   renderHandoverPageBody,
@@ -92,6 +93,20 @@ async function readIssuePropertyAsUser(issueKey, propertyKey) {
 
   const result = await response.json();
   return result.value ?? null;
+}
+
+// Writes a success line for `forge logs`: action, issue key, record version
+// and page ID only, never expert text. Logging must never turn a completed
+// save into a failure, so a logger without `log` or a throwing logger is
+// ignored.
+function logSuccess(logger, ...details) {
+  try {
+    if (typeof logger?.log === 'function') {
+      logger.log(...details);
+    }
+  } catch {
+    // Diagnostics only.
+  }
 }
 
 const REVIEW_LOCK_TTL_MINUTES = 10;
@@ -324,6 +339,9 @@ export async function reviewExpertHandoverImpl(payload, context, dependencies = 
         'The review save could not be verified. Check the Jira issue property before retrying.'
       );
     }
+
+    // Metadata only, so a review can be confirmed from `forge logs`.
+    logSuccess(logger, 'Expert handover review saved:', issueKey, decision, savedRecord.version);
 
     return {
       success: true,
@@ -1119,7 +1137,7 @@ export async function publishHandoverToConfluenceImpl(payload, context, dependen
         alreadyPublished: true,
         issueKey,
         confluencePageId: record.confluence.pageId,
-        confluenceUrl: record.confluence.webUrl,
+        confluenceUrl: toSiteConfluencePath(record.confluence.webUrl),
         confluenceSyncStatus:
           record.confluence.syncStatus ?? 'linked',
         message:
@@ -1238,6 +1256,8 @@ export async function publishHandoverToConfluenceImpl(payload, context, dependen
           'The Confluence draft was created, but the Jira link could not be verified. Reconcile the page before retrying.',
       };
     }
+
+    logSuccess(logger, 'Confluence draft created and linked:', issueKey, page.pageId);
 
     return {
       success: true,
@@ -1515,9 +1535,8 @@ export async function previewHandoverSync(payload, context, dependencies = {}) {
       pageId: page.id,
       pageTitle: page.title,
       pageUrl:
-        record.confluence.webUrl ??
-        page._links?.webui ??
-        null,
+        toSiteConfluencePath(record.confluence.webUrl) ??
+        toSiteConfluencePath(page._links?.webui),
       pageStatus: page.status,
       confluenceVersion: pageVersion,
       syncStatus: record.confluence.syncStatus ?? 'linked',
@@ -2007,6 +2026,8 @@ export async function synchronizeHandoverToConfluenceImpl(payload, context, depe
         stage: 'already-synchronized',
       });
 
+      logSuccess(logger, 'Confluence draft already synchronized:', issueKey, currentRecordVersion, page.id);
+
       return {
         success: true,
         alreadySynchronized: true,
@@ -2279,15 +2300,16 @@ export async function synchronizeHandoverToConfluenceImpl(payload, context, depe
       stage: 'jira-metadata-verified',
     });
 
+    logSuccess(logger, 'Confluence draft synchronized:', issueKey, currentRecordVersion, verifiedPage.id);
+
     return {
       success: true,
       issueKey,
       recordVersion: currentRecordVersion,
       confluencePageId: verifiedPage.id,
       confluenceUrl:
-        savedRecord.confluence.webUrl ??
-        verifiedPage._links?.webui ??
-        null,
+        toSiteConfluencePath(savedRecord.confluence.webUrl) ??
+        toSiteConfluencePath(verifiedPage._links?.webui),
       confluenceVersion: verifiedPage.version.number,
       pageStatus: verifiedPage.status,
       changedSections: diff.changedSections,

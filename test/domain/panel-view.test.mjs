@@ -318,3 +318,18 @@ test('the activity feed merges both audit lists, newest first, and drops bad tim
   assert.equal(buildActivityFeed(null, null).length, 0);
   assert.equal(buildActivityFeed({ audit: Array.from({ length: 9 }, (_, i) => ({ event: 'X', timestamp: `2026-12-0${i + 1}T00:00:00.000Z` })) }, null, 5).length, 5);
 });
+
+test('the panel links a draft saved with a link relative to /wiki', () => {
+  // CLSD-6 on the demo site: saved before the /wiki fix, so the panel showed
+  // the artifact name without a link.
+  const [confluence] = describeArtifacts({
+    recordType: 'expert-handover',
+    version: 5,
+    confluence: {
+      pageId: '5570562',
+      webUrl: '/pages/resumedraft.action?draftId=5570562&draftShareId=e4620529',
+    },
+  });
+
+  assert.equal(confluence.href, '/wiki/pages/resumedraft.action?draftId=5570562&draftShareId=e4620529');
+});
