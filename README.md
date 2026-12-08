@@ -30,6 +30,14 @@ The tailored questions apply only before a handover record exists. Once an issue
 
 **Not supported:** reacting to a user being removed from a Jira project role. Jira does not send an event for that change, so the handover is started by the button or the `Handover` status.
 
+## Use the handover record from your own AI agent (MCP)
+
+The app's `rovo:mcp` module exposes one read-only tool, `query-expert-context`, through the Atlassian MCP server. Any MCP-capable client (for example Claude Code, Claude Desktop or VS Code) can call it with the signed-in user's Jira permissions.
+
+- **Endpoint:** `https://mcp.atlassian.com/forge/74a109bc-6542-4346-a1c4-daf829a0de87`
+- **Before it works:** an organization admin must turn the tool on in Atlassian Administration (**Apps → Sites → your site → Connected apps → Regulated Handoff Context → View app details → Tools selection**). External MCP access is an Atlassian Preview feature and is off by default.
+- **Skill for third-party agents:** [`skills/expert-handover-context/SKILL.md`](skills/expert-handover-context/SKILL.md) tells an agent how to set up the server, call the tool, present the five sections, and keep expert statements separate from verified evidence. Copy the folder into your agent's skills directory. It is MIT licensed with the rest of the repository.
+
 ## Implemented capabilities
 
 - Jira issue panel for draft capture, handover record visibility, the matched interview profile, and a manual **Start handover interview** button.
