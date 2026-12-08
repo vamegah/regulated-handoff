@@ -1350,10 +1350,19 @@ export async function queryExpertContext(payload, context, dependencies = {}) {
         if (classificationError?.status === 404) {
           logger.warn('Issue not found or not visible to the user:', issueKey);
 
+          // The query itself succeeded; its answer is "no such issue". Return
+          // the same shape as a successful query: the external MCP endpoint
+          // dropped the connection on the earlier `success: false` result
+          // (seen live 2026-12-08 on CLSD-9999), while Rovo handled both.
           return {
-            success: false,
+            success: true,
             issueNotFound: true,
             issueKey,
+            hasHandover: false,
+            handover: null,
+            interviewProfile: null,
+            pendingCapture: null,
+            captureRequired: false,
             message:
               `Jira issue ${issueKey} was not found, or you do not have permission to view it. Check the issue key before starting a handover interview.`,
           };
