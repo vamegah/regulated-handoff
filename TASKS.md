@@ -10,6 +10,44 @@
 - [x] **LICENSE.** Added: MIT, copyright 2026 Victor Amega. It covers this repository's code only.
 - [ ] **Live acceptance.** On the development site (see section 3), the issue panel and the Rovo interview with ISO 14971 questions passed live on version 3.3.0, including capture. The full section 5 run is still open: it needs a dedicated developer site with synthetic data and four test accounts (expert, independent reviewer, project admin, unauthorised user), and the review, revision, Confluence draft, sync, recovery and MCP cases have not been run.
 
+## Rules check (2026-12-08)
+
+Checked against the [Official Rules](https://codegeist2026.devpost.com/rules) using the code, the repository, `forge version list` and Atlassian's [distribution guide](https://developer.atlassian.com/platform/forge/distribute-your-apps/). Deadline: **2026-12-22, 12:00 p.m. PT**.
+
+**On target**
+
+- **Forge app, at least one Atlassian product:** Jira (issue panel, project page, trigger), Confluence (drafts) and Rovo (agent with 8 actions, MCP tool).
+- **New during the submission period (from 2026-10-27):** first Forge deployment 2026-12-02; repository history from 2026-12-04. Keep both as evidence.
+- **Category:** Apps for Specialized Industries.
+- **Best Agents bonus:** `rovo:agent` with 8 `rovo:action`s. The interview and the prompt-injection checks passed live.
+- **Best app with Atlassian MCP bonus:** the `rovo:mcp` module exposes `query-expert-context`. `skills/expert-handover-context/SKILL.md` is added for third-party agents, as the rules suggest, with a contract test that keeps it in step with the manifest and the tool's response.
+- **English, originality, licences:** MIT licence (Victor Amega). Vendor tooling folders are excluded from the public repo. Runtime licences checked; only the Atlassian `@forge/*` packages are non-open-source, under the Atlassian Developer Terms.
+- **Third-party integrations:** none (no egress).
+
+**Off, or still to do**
+
+- [ ] **Installation link (blocking).** Production holds only an old major version 1 from 2026-12-02, before the redesign and fixes, and has no installations. Deploy the current `main` to production, set **Distribution → Sharing** (not **Sharing within organization**: judges are outside the owner's organization), select **Jira and Confluence**, and test the link on a clean site. Judges must install on both products.
+- [ ] **"Functions as depicted" (blocking for anything shown).** Not yet seen live: review, revise, sync and recovery (second account); the MCP query from an external client; the governance event feed after the 3.11.0 resolver fix. Leave anything still unverified out of the video and description.
+- [ ] **Demo video.** Under 5 minutes, public on YouTube, no copyrighted music or third-party marks. Record on the **production** install; the development build shows a "DEV" tag.
+- [ ] **Devpost text and judge guide.** Write the description, the technology explanation and the Best Agents and Best MCP write-ups from tested behaviour. Update the README judge quick start: installation link; judges need Rovo enabled, Confluence on the same site, an organization admin to enable the MCP tool, and a second project admin to try a review.
+- [ ] **Eligibility (owner only).** Age of majority; not resident in an excluded country; not an employee or family member of Atlassian or Devpost, or a judge; no Atlassian funding for this project. Name the representative if entering as a team.
+- [ ] **Forge CLI.** Update from 16.0.0 to 16.1.0 before the production deploy.
+
+**Do not enter**
+
+- **Best Marketplace published app:** apps that are licensed or submitted to Marketplace cannot be shared by installation link, which the rules require for judging.
+- **Teamwork Graph:** not used.
+
+**Schedule**
+
+| Dates | Work |
+| --- | --- |
+| By Dec 14 | Second-account run (R1 to R6); optionally a non-admin account for the unauthorized case |
+| Dec 15 to 17 | Forge CLI update, production deploy, Sharing, clean-site install test, MCP test |
+| Dec 18 to 19 | README judge guide, Devpost text, video |
+| Dec 20 | Submit |
+| Dec 21 | Logged-out check of every link; buffer |
+
 ## 1. Review summary
 
 ### What is verified (run on 2026-12-04)
