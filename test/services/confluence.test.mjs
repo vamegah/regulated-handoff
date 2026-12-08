@@ -171,7 +171,10 @@ test('updateHandoverConfluenceDraft refuses stale versions and published pages',
   assert.equal(calls, 0);
 });
 
-test('updateHandoverConfluenceDraft increments the exact draft version', async () => {
+// Seen live: Confluence rejects a draft update with any other number
+// ("DRAFT pages do not support multiple versions. Expected version: [1].
+// Provided version: [2]").
+test('updateHandoverConfluenceDraft sends the draft its own version number', async () => {
   let captured;
   const result = await updateHandoverConfluenceDraft({
     page: {
@@ -188,7 +191,7 @@ test('updateHandoverConfluenceDraft increments the exact draft version', async (
     routeBuilder,
     requestConfluence: async (path, options) => {
       captured = { path, options };
-      return makeResponse({ id: '456', status: 'draft', version: { number: 5 } });
+      return makeResponse({ id: '456', status: 'draft', version: { number: 4 } });
     },
   });
 
@@ -196,10 +199,10 @@ test('updateHandoverConfluenceDraft increments the exact draft version', async (
   assert.equal(captured.path, '/wiki/api/v2/pages/456');
   assert.equal(captured.options.method, 'PUT');
   assert.equal(payload.status, 'draft');
-  assert.equal(payload.version.number, 5);
+  assert.equal(payload.version.number, 4);
   assert.equal(payload.version.message, 'Controlled sync op-1');
   assert.equal(payload.body.value, '<p>Updated</p>');
-  assert.deepEqual(result, { id: '456', status: 'draft', version: { number: 5 } });
+  assert.deepEqual(result, { id: '456', status: 'draft', version: { number: 4 } });
 });
 
 // ---- Failure and guard paths for the page read and the draft update ----
@@ -276,7 +279,7 @@ test('updateHandoverConfluenceDraft guards version, draft status, and ID before 
   }
 });
 
-test('updateHandoverConfluenceDraft sends the next version as a draft and returns the page', async () => {
+test('updateHandoverConfluenceDraft keeps the version number, sends a draft, and returns the page', async () => {
   let sent;
   const result = await updateHandoverConfluenceDraft(
     { page: draftPage, expectedVersion: 3, body: '<p>new</p>', versionMessage: 'sync v4' },
@@ -292,7 +295,7 @@ test('updateHandoverConfluenceDraft sends the next version as a draft and return
   assert.equal(sent.options.method, 'PUT');
   assert.equal(sent.path, '/wiki/api/v2/pages/456');
   assert.equal(sent.body.status, 'draft');
-  assert.equal(sent.body.version.number, 4);
+  assert.equal(sent.body.version.number, 3);
   assert.equal(sent.body.version.minorEdit, false);
   assert.equal(sent.body.body.value, '<p>new</p>');
   assert.equal(result.version.number, 4);

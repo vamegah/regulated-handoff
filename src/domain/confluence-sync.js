@@ -22,6 +22,45 @@ export function decodeStorageText(value) {
     .trim();
 }
 
+// Named entities Confluence may write in place of the characters the app
+// sends. Numeric entities are decoded separately.
+const NAMED_ENTITIES = {
+  nbsp: ' ', lt: '<', gt: '>', quot: '"', apos: "'", amp: '&',
+  mdash: '\u2014', ndash: '\u2013', hellip: '\u2026',
+  lsquo: '\u2018', rsquo: '\u2019', ldquo: '\u201C', rdquo: '\u201D',
+};
+
+function decodeEntities(text) {
+  return text
+    .replace(/&#x([0-9a-f]+);/gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16)))
+    .replace(/&#(\d+);/g, (_, dec) => String.fromCodePoint(Number(dec)))
+    .replace(/&([a-z]+);/gi, (entity, name) => NAMED_ENTITIES[name.toLowerCase()] ?? entity);
+}
+
+// The page's visible text, one line per heading, paragraph or line break,
+// with spacing collapsed. Confluence rewrites the storage HTML it saves
+// (spacing, <br/> as <br />, entities), so comparing raw HTML reports a
+// change on every sync and fails every post-update check. Comparing this
+// text still catches every real change: a section answer, the capture time,
+// the verification status, the regulation tags.
+export function normalizeStorageForComparison(storageBody) {
+  const text = String(storageBody ?? '')
+    // Line breaks in the HTML source are plain spacing, as in a browser.
+    // Collapse them first; only tags below start a new line.
+    .replace(/\s+/g, ' ')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<hr\s*\/?>/gi, '\n---\n')
+    .replace(/<\/(p|h[1-6]|li|div|tr|td|th|table|ul|ol)>/gi, '\n')
+    .replace(/<[^>]*>/g, '');
+
+  return decodeEntities(text)
+    .replace(/\u00A0/g, ' ')
+    .split('\n')
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
 export function extractConfluenceSection(storageBody, title) {
   const escapedTitle = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const expression = new RegExp(
@@ -56,9 +95,11 @@ export function buildSynchronizationDiff(record, page) {
     })
     .filter(Boolean);
 
-  // Full-body comparison also catches metadata changes such as capture time,
-  // verification status, and record status.
-  const bodyChanged = currentBody !== desiredBody;
+  // Whole-page text comparison also catches metadata changes such as the
+  // capture time, verification status and record status.
+  const bodyChanged =
+    normalizeStorageForComparison(currentBody) !==
+    normalizeStorageForComparison(desiredBody);
 
   return {
     desiredBody,
