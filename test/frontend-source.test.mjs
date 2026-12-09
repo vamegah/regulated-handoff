@@ -171,6 +171,25 @@ test('the issue panel takes its pending-request wording from the shared module',
   assert.doesNotMatch(source, /Jira detected that this issue entered the Handover\s+workflow/);
 });
 
+test('the issue panel keeps the interview on the left and the status cards on the right', () => {
+  const source = read('src/frontend/index.jsx');
+  const left = source.indexOf('<Box xcss={mainColumnStyle}>');
+  const right = source.indexOf('<Box xcss={sideColumnStyle}>');
+  assert.ok(left > 0 && right > left, 'the main column comes before the side column');
+
+  // The answers and their save button stay in the main column.
+  assert.ok(source.indexOf('Save handover draft') > left && source.indexOf('Save handover draft') < right);
+
+  // The four status cards sit in the side column, in the mockup's order.
+  const titles = ['Handover progress', 'Agent interactions', 'Handover artifacts', 'title="Activity"'];
+  const positions = titles.map((title) => source.indexOf(title, right));
+  assert.ok(positions.every((position) => position > right), 'every status card is in the side column');
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'the cards keep their order');
+
+  // The section checklist and the answer rows use the same statuses.
+  assert.equal(source.split('sectionStatuses.map(').length - 1, 2);
+});
+
 test('frontend files do not use client storage or dangerous HTML', () => {
   for (const file of FRONTEND_FILES) {
     const source = read(file);
