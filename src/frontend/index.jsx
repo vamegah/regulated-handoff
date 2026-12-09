@@ -3,6 +3,7 @@ import ForgeReconciler, {
   Badge,
   Box,
   Button,
+  DonutChart,
   Heading,
   Icon,
   Inline,
@@ -14,7 +15,6 @@ import ForgeReconciler, {
   ModalHeader,
   ModalTitle,
   ModalTransition,
-  PieChart,
   ProgressTracker,
   RadioGroup,
   SectionMessage,
@@ -947,22 +947,25 @@ const App = () => {
                   actionLabel="View details"
                   onAction={() => openDialog('progress')}
                 />
-                {/* A pie of answered against unanswered sections, its count
-                    under it, and the section checklist beside it. A pie, not
-                    UI Kit's DonutChart: the donut always prints its own total
-                    ("5 Total value") in the hole and cannot show "0/5". The
-                    chart is 110px wide so the checklist fits next to it, and
-                    taller than wide to leave room for the chart's legend. */}
-                <Inline space="space.150" alignBlock="center" shouldWrap>
+                {/* A donut of answered against unanswered sections, its count
+                    under it, and the section checklist below. UI Kit's
+                    DonutChart prints its own text in the hole (the total and
+                    "Total value") at a fixed size, and no prop changes or
+                    hides it. A thin ring leaves a 124px hole so that text has
+                    room; at that size the checklist goes below the chart.
+                    The chart is taller than wide to leave room for its legend. */}
+                <Stack space="space.150" alignInline="center">
                   <Stack space="space.050" alignInline="center">
-                    <PieChart
+                    <DonutChart
                       data={progressChart.data}
                       labelAccessor="label"
                       valueAccessor="count"
                       colorAccessor="label"
                       colorPalette={progressChart.palette}
-                      width={110}
-                      height={140}
+                      width={150}
+                      height={180}
+                      innerRadius={62}
+                      outerRadius={74}
                       hideMenu
                       showBorder={false}
                     />
@@ -976,7 +979,7 @@ const App = () => {
                       </Inline>
                     ))}
                   </Stack>
-                </Inline>
+                </Stack>
               </Stack>
             </Box>
 

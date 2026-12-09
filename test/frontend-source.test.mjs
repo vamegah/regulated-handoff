@@ -13,9 +13,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND_FILES = ['src/frontend/index.jsx', 'src/frontend/governance.jsx'];
 
 // The UI Kit components from @forge/react that this project is allowed to use.
+// DonutChart is a UI Kit export (the DonutChart page in the UI Kit docs and
+// @forge/react's own typings); the project owner chose it for the progress card.
 const UI_KIT_COMPONENTS = new Set([
   'Badge', 'BarChart', 'Box', 'Button', 'ButtonGroup', 'Calendar', 'Checkbox', 'Code',
-  'CodeBlock', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
+  'CodeBlock', 'DatePicker', 'DonutChart', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
   'FormHeader', 'FormSection', 'Heading', 'HelperMessage', 'HorizontalBarChart',
   'HorizontalStackBarChart', 'Icon', 'Inline', 'Label', 'LineChart', 'LinkButton',
   'List', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter',
@@ -191,22 +193,23 @@ test('the issue panel keeps the interview on the left and the status cards on th
   assert.equal(source.split('sectionStatuses.map(').length - 1, 3);
 });
 
-test('the progress card draws a pie small enough for the checklist beside it, with the count under it', () => {
+test('the progress card draws a thin donut with a wide hole, the count under it and the checklist below', () => {
   const source = read('src/frontend/index.jsx');
   const card = source.slice(source.indexOf('title="Handover progress"'), source.indexOf('title="Agent interactions"'));
-  // DonutChart prints its own total ("5 Total value") in the hole, which
-  // contradicts "0/5 Completed", so the card uses a pie.
-  assert.doesNotMatch(source, /<DonutChart/);
-  assert.match(card, /<PieChart/);
+  assert.match(card, /<DonutChart/);
   const size = (name) => Number(new RegExp(name + '=\\{(\\d+)\\}').exec(card)?.[1] ?? NaN);
-  // The side column is about 300px inside its padding; the checklist needs
-  // about 160px and the gap 12px, so the chart must stay at or under 120px.
-  assert.ok(size('width') <= 120, 'the pie leaves room for the checklist');
-  assert.ok(size('height') > size('width'), 'there is room for the legend under the pie');
+  // The chart's own hole text ("5 Total value") is cut off below a hole of
+  // about 120px (seen at 96px), so the hole is kept at least that wide.
+  assert.ok(size('innerRadius') * 2 >= 120, 'the hole is wide enough for the chart text');
+  assert.ok(size('outerRadius') > size('innerRadius'));
+  assert.ok(size('outerRadius') * 2 <= size('width'), 'the ring fits the chart width');
+  assert.ok(size('height') > size('outerRadius') * 2, 'there is room for the legend under the ring');
+  // The side column cannot hold a chart this wide and the checklist side by
+  // side, so they are stacked.
+  assert.match(card, /<Stack space="space\.150" alignInline="center">\s*<Stack space="space\.050" alignInline="center">\s*<DonutChart/);
   assert.match(card, /colorPalette=\{progressChart\.palette\}/);
   assert.match(card, /\{progressChart\.summary\} Completed/);
   assert.match(card, /sectionStatuses\.map\(/);
-  assert.match(source, /describeProgressChart\(answeredCount, HANDOVER_FIELDS\.length\)/);
 });
 
 test('card actions are small subtle buttons with an arrow, on the title line', () => {

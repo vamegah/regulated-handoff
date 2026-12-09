@@ -326,7 +326,7 @@ export function describeHandoverStage(record, pendingCapture) {
   return { status, steps };
 }
 
-// Data for the pie in the progress card: answered and not-answered
+// Data for the donut in the progress card: answered and not-answered
 // sections. A slice of zero is left out so the chart never draws an empty
 // arc. The colours are chart values (the UI Kit chart takes hex colours in
 // colorPalette, not tokens); the governance page uses the same green.
