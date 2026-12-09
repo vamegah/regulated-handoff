@@ -13,9 +13,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND_FILES = ['src/frontend/index.jsx', 'src/frontend/governance.jsx'];
 
 // The UI Kit components from @forge/react that this project is allowed to use.
+// DonutChart is a UI Kit export (the DonutChart page in the UI Kit docs and
+// @forge/react's own typings); the project owner chose it for the progress card.
 const UI_KIT_COMPONENTS = new Set([
   'Badge', 'BarChart', 'Box', 'Button', 'ButtonGroup', 'Calendar', 'Checkbox', 'Code',
-  'CodeBlock', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
+  'CodeBlock', 'DatePicker', 'DonutChart', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
   'FormHeader', 'FormSection', 'Heading', 'HelperMessage', 'HorizontalBarChart',
   'HorizontalStackBarChart', 'Icon', 'Inline', 'Label', 'LineChart', 'LinkButton',
   'List', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter',
@@ -191,15 +193,16 @@ test('the issue panel keeps the interview on the left and the status cards on th
   assert.equal(source.split('sectionStatuses.map(').length - 1, 3);
 });
 
-test('the progress card shows the count and the section checklist, not a chart', () => {
+test('the progress card draws a 160px donut with the count under it and the checklist', () => {
   const source = read('src/frontend/index.jsx');
-  // DonutChart adds its own centre total and legend, which crowded the
-  // narrow column and could not say "2/5 Completed".
-  assert.doesNotMatch(source, /<DonutChart|<PieChart/);
   const card = source.slice(source.indexOf('title="Handover progress"'), source.indexOf('title="Agent interactions"'));
-  assert.match(card, /\{answeredCount\}\/\{HANDOVER_FIELDS\.length\}/);
-  assert.match(card, /Completed/);
+  assert.match(card, /<DonutChart/);
+  assert.match(card, /width=\{160\}/);
+  assert.match(card, /height=\{160\}/);
+  assert.match(card, /colorPalette=\{progressChart\.palette\}/);
+  assert.match(card, /\{progressChart\.summary\} Completed/);
   assert.match(card, /sectionStatuses\.map\(/);
+  assert.match(source, /describeProgressChart\(answeredCount, HANDOVER_FIELDS\.length\)/);
 });
 
 test('card actions are small subtle buttons with an arrow, on the title line', () => {

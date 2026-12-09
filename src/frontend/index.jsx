@@ -3,6 +3,7 @@ import ForgeReconciler, {
   Badge,
   Box,
   Button,
+  DonutChart,
   Heading,
   Icon,
   Inline,
@@ -14,7 +15,6 @@ import ForgeReconciler, {
   ModalHeader,
   ModalTitle,
   ModalTransition,
-  ProgressBar,
   ProgressTracker,
   RadioGroup,
   SectionMessage,
@@ -43,6 +43,7 @@ import {
   describeExpertRecord,
   describeHandoverStage,
   describePendingRequest,
+  describeProgressChart,
   describeStepStatus,
   formatRelativeTime,
   formatTimestamp,
@@ -147,7 +148,6 @@ const growTextStyle = xcss({ width: '1px', minWidth: '0px', flexGrow: '1' });
 
 // Side-column pieces: the count beside the checklist, the agent's time, and
 // an artifact row with a thin border as in the mockup.
-const progressCountStyle = xcss({ width: '84px', minWidth: '84px' });
 const timeColumnStyle = xcss({ minWidth: '64px', textAlign: 'right' });
 const artifactRowStyle = xcss({
   borderColor: 'color.border',
@@ -659,6 +659,8 @@ const App = () => {
     label: choice.label,
   }));
 
+  const progressChart = describeProgressChart(answeredCount, HANDOVER_FIELDS.length);
+
   // The tailored question for a section, or the standard one.
   const questionFor = (field) =>
     interviewProfile?.questions?.find((item) => item.section === field.name)?.question ||
@@ -945,20 +947,27 @@ const App = () => {
                   actionLabel="View details"
                   onAction={() => openDialog('progress')}
                 />
-                {/* The count where the mockup has its donut, and the
-                    section checklist beside it */}
-                <Inline space="space.200" alignBlock="center">
-                  <Box xcss={progressCountStyle}>
-                    <Stack space="space.050" alignInline="center">
-                      <Heading size="xlarge">{answeredCount}/{HANDOVER_FIELDS.length}</Heading>
-                      <Text size="small" color="color.text.subtle">Completed</Text>
-                      <ProgressBar
-                        value={answeredCount / HANDOVER_FIELDS.length}
-                        appearance={answeredCount === HANDOVER_FIELDS.length ? 'success' : 'default'}
-                        ariaLabel={`${answeredCount} of ${HANDOVER_FIELDS.length} sections answered`}
-                      />
-                    </Stack>
-                  </Box>
+                {/* The donut and its count, with the section checklist
+                    beside it when there is room and below it when not.
+                    UI Kit's DonutChart draws its own total in the hole and
+                    its own legend; the "2/5 Completed" line sits under it. */}
+                <Inline space="space.200" alignBlock="center" shouldWrap>
+                  <Stack space="space.050" alignInline="center">
+                    <DonutChart
+                      data={progressChart.data}
+                      labelAccessor="label"
+                      valueAccessor="count"
+                      colorAccessor="label"
+                      colorPalette={progressChart.palette}
+                      width={160}
+                      height={160}
+                      innerRadius={48}
+                      outerRadius={72}
+                      hideMenu
+                      showBorder={false}
+                    />
+                    <Text weight="semibold">{progressChart.summary} Completed</Text>
+                  </Stack>
                   <Stack space="space.100">
                     {sectionStatuses.map(({ field, status }) => (
                       <Inline key={field.name} space="space.100" alignBlock="center">
