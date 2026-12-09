@@ -278,8 +278,11 @@ test('the profile options are automatic, each regulation, then standard', () => 
   assert.equal(new Set(choices.map((choice) => choice.value)).size, choices.length);
 });
 
-test('building a choice: automatic stores nothing, unknown profiles are refused', () => {
-  assert.equal(buildProfileChoice({ profileId: 'auto', accountId: 'u1', now: '2026-12-08T10:00:00.000Z' }), null);
+test('building a choice: automatic is stored as a choice the labels override, unknown profiles are refused', () => {
+  const automatic = buildProfileChoice({ profileId: 'auto', accountId: 'u1', now: '2026-12-08T10:00:00.000Z' });
+  assert.equal(automatic.profileId, 'auto');
+  assert.equal(normalizeProfileChoice(automatic), null);
+  assert.equal(selectInterviewProfile({ issueTypeName: 'Task', labels: ['iso-26262'], choice: automatic }).source, 'compliance-label');
   assert.deepEqual(buildProfileChoice({ profileId: 'iso-14971', accountId: 'u1', now: '2026-12-08T10:00:00.000Z' }), {
     recordType: 'interview-profile-choice',
     profileId: 'iso-14971',

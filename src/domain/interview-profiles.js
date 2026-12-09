@@ -64,14 +64,12 @@ export function normalizeProfileChoice(value) {
   };
 }
 
-// The record to store for a choice, or null when the choice is automatic
-// (the property is then removed).
+// The record to store for a choice. "Automatic" is stored too, as profileId
+// "auto": normalizeProfileChoice ignores it, so the labels decide again. This
+// undoes a choice without deleting the property, which the app has no scope
+// for.
 export function buildProfileChoice({ profileId, accountId, now }) {
-  if (profileId === PROFILE_AUTO) {
-    return null;
-  }
-
-  if (!isKnownProfileId(profileId)) {
+  if (profileId !== PROFILE_AUTO && !isKnownProfileId(profileId)) {
     throw new Error('Choose one of the listed interview profiles.');
   }
 

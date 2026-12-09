@@ -471,7 +471,7 @@ const App = () => {
       setDialog(null);
       setError('');
       setMessage(
-        result.choice
+        normalizeProfileChoice(result.choice)
           ? 'Interview profile updated. The Expert Handover agent uses these questions from now on.'
           : 'The interview profile follows the issue labels and type again.'
       );
