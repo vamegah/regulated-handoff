@@ -1,9 +1,9 @@
-
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Badge,
   Box,
   Button,
+  DonutChart,
   Heading,
   Icon,
   Inline,
@@ -15,8 +15,6 @@ import ForgeReconciler, {
   ModalHeader,
   ModalTitle,
   ModalTransition,
-  ProgressBar,
-  ProgressTracker,
   RadioGroup,
   SectionMessage,
   Spinner,
@@ -44,6 +42,7 @@ import {
   describeExpertRecord,
   describeHandoverStage,
   describePendingRequest,
+  describeProgressChart,
   describeStepStatus,
   formatRelativeTime,
   formatTimestamp,
@@ -65,19 +64,48 @@ import {
 // Card styles. UI Kit accepts only Atlassian design tokens here, so the
 // panel follows Jira's light and dark themes automatically.
 const cardStyle = xcss({
-  backgroundColor: 'elevation.surface.raised',
-  boxShadow: 'elevation.shadow.raised',
+  backgroundColor: 'elevation.surface',
+  borderColor: 'color.border',
+  borderStyle: 'solid',
+  borderWidth: 'border.width',
   borderRadius: 'radius.medium',
   padding: 'space.200',
 });
 
-// Two columns: the interview and answers on the left, status cards on the
-// right. The Inline around them wraps, and a wrapped line is decided by each
-// item's width clamped to its minimum, so the left column is given a 1px
-// width (it then grows to fill the line) and a 300px minimum. The two columns
-// stay side by side down to about 620px and drop one below the other under it.
-const mainColumnStyle = xcss({ width: '1px', minWidth: '300px', flexGrow: '1' });
-const sideColumnStyle = xcss({ width: '300px', minWidth: '260px' });
+// Two-column desktop layout matching the enterprise reference: a wide
+// interview workspace and a compact governance sidebar. The sidebar stays
+// visually distinct while the main column receives the remaining width.
+// The sidebar is 35% with a 380px minimum so the progress card has at
+// least 348px inside its 16px padding: the 160px donut, a 12px gap and the
+// checklist (about 175px) fit side by side.
+// overflowX hidden keeps anything wider than the column from running into
+// the side column, as UI Kit's ProgressTracker line once did.
+const mainColumnStyle = xcss({ width: '63%', minWidth: '0px', flexGrow: '1', overflowX: 'hidden' });
+// The step row: four equal columns, each a dot with its label centred under
+// it. Each column draws half a line on each side of its dot, so the halves
+// join into one line from the first dot to the last, level with the dots.
+// The first column has no left half and the last no right half.
+const trackerStyle = xcss({ width: '100%', maxWidth: '100%', overflowX: 'hidden' });
+const stepColumnStyle = xcss({ width: '25%', minWidth: '0px' });
+const stepLineRowStyle = xcss({ width: '100%' });
+const halfLineStyle = xcss({ width: '1px', flexGrow: '1', height: '2px' });
+// Box takes borderColor only through xcss, so each dot state is its own
+// style: a done step is a filled blue dot, the current step a blue ring, a
+// later step a grey ring.
+const stepDotBase = {
+  width: '16px',
+  minWidth: '16px',
+  height: '16px',
+  borderRadius: 'radius.full',
+  borderStyle: 'solid',
+  borderWidth: 'border.width.selected',
+};
+const stepDotStyles = {
+  visited: xcss({ ...stepDotBase, borderColor: 'color.border.brand', backgroundColor: 'color.background.brand.bold' }),
+  current: xcss({ ...stepDotBase, borderColor: 'color.border.brand', backgroundColor: 'elevation.surface' }),
+  unvisited: xcss({ ...stepDotBase, borderColor: 'color.border', backgroundColor: 'elevation.surface' }),
+};
+const sideColumnStyle = xcss({ width: '35%', minWidth: '380px' });
 
 // The vertical line between two dots in the activity list. It grows to fill
 // the height of its row, so it meets the next dot.
@@ -96,7 +124,7 @@ const activityDotStyle = {
 };
 
 const sectionRowStyle = xcss({
-  backgroundColor: 'elevation.surface',
+  backgroundColor: 'elevation.surface.raised',
   borderColor: 'color.border',
   borderStyle: 'solid',
   borderWidth: 'border.width',
@@ -148,7 +176,6 @@ const growTextStyle = xcss({ width: '1px', minWidth: '0px', flexGrow: '1' });
 
 // Side-column pieces: the count beside the checklist, the agent's time, and
 // an artifact row with a thin border as in the mockup.
-const progressCountStyle = xcss({ width: '84px', minWidth: '84px' });
 const timeColumnStyle = xcss({ minWidth: '64px', textAlign: 'right' });
 const artifactRowStyle = xcss({
   borderColor: 'color.border',
@@ -174,6 +201,56 @@ function StatusMark({ status }) {
   }
 
   return <Icon glyph={status.icon} label="" size="small" color={status.iconColor} />;
+}
+
+// A line segment is blue when both of its ends are reached.
+function lineColour(reached) {
+  return reached ? 'color.background.brand.bold' : 'color.background.neutral';
+}
+
+// The handover steps (Interview, Captured, Confluence draft, Reviewed) with
+// the line level with the dots, from the first dot to the last.
+function StepRow({ steps }) {
+  const reached = steps.map((step) => step.status === 'visited' || step.status === 'current');
+
+  return (
+    <Box xcss={trackerStyle}>
+      <Inline space="space.0" alignBlock="start">
+        {steps.map((step, index) => {
+          const dotStyle = stepDotStyles[step.status] ?? stepDotStyles.unvisited;
+          const leftReached = index > 0 && reached[index - 1] && reached[index];
+          const rightReached = index < steps.length - 1 && reached[index] && reached[index + 1];
+
+          return (
+            <Box key={step.id} xcss={stepColumnStyle}>
+              <Stack space="space.075" alignInline="center">
+                <Box xcss={stepLineRowStyle}>
+                  <Inline space="space.0" alignBlock="center">
+                    <Box
+                      xcss={halfLineStyle}
+                      backgroundColor={index === 0 ? undefined : lineColour(leftReached)}
+                    />
+                    <Box xcss={dotStyle} />
+                    <Box
+                      xcss={halfLineStyle}
+                      backgroundColor={index === steps.length - 1 ? undefined : lineColour(rightReached)}
+                    />
+                  </Inline>
+                </Box>
+                <Text
+                  size="small"
+                  weight={step.status === 'current' ? 'bold' : 'regular'}
+                  color={step.status === 'unvisited' ? 'color.text.subtle' : 'color.text'}
+                >
+                  {step.label}
+                </Text>
+              </Stack>
+            </Box>
+          );
+        })}
+      </Inline>
+    </Box>
+  );
 }
 
 // The answer row: number, title, question, then status and chevron, on one
@@ -660,6 +737,8 @@ const App = () => {
     label: choice.label,
   }));
 
+  const progressChart = describeProgressChart(answeredCount, HANDOVER_FIELDS.length);
+
   // The tailored question for a section, or the standard one.
   const questionFor = (field) =>
     interviewProfile?.questions?.find((item) => item.section === field.name)?.question ||
@@ -667,14 +746,23 @@ const App = () => {
 
   return (
     <Stack space="space.200">
-      <Inline space="space.200" alignBlock="start" shouldWrap>
-        {/* Left column: the interview and the five answers */}
+      <Inline space="space.200" alignBlock="start" shouldWrap={false}>
+        {/* Primary workspace: interview and five answers */}
         <Box xcss={mainColumnStyle}>
-          <Stack space="space.300">
-            {/* Jira shows the panel title above this. One status tag for the handover. */}
+          <Stack space="space.200">
+            {/* App identity and current issue context. */}
+            <Stack space="space.050">
+              <Heading size="large">Expert Handover</Heading>
+              <Text size="small" color="color.text.subtle">
+                Capture, validate and preserve the knowledge needed by the next owner.
+                {issueKey ? ` Issue: ${issueKey}` : ''}
+              </Text>
+            </Stack>
+
+            {/* Current lifecycle state */}
             <Inline spread="space-between" alignBlock="center" space="space.200" shouldWrap>
               <Text color="color.text.subtle">
-                Capture, validate and keep the expert knowledge for this regulated handover.
+                Regulated handover workflow
               </Text>
               <Lozenge appearance={stage.status.appearance} isBold>
                 {stage.status.label}
@@ -682,13 +770,7 @@ const App = () => {
             </Inline>
 
             {/* Where the handover is: interview, captured, Confluence draft, review */}
-            {stage.steps.length > 0 ? (
-              <ProgressTracker
-                label="Handover progress"
-                items={stage.steps}
-                spacing="cosy"
-              />
-            ) : null}
+            {stage.steps.length > 0 ? <StepRow steps={stage.steps} /> : null}
 
             {/* The one call to action while an interview is waiting */}
             {captureIsPending && !hasExpertRecord ? (
@@ -937,20 +1019,34 @@ const App = () => {
                   actionLabel="View details"
                   onAction={() => openDialog('progress')}
                 />
-                {/* The count where the mockup has its donut, and the
-                    section checklist beside it */}
-                <Inline space="space.200" alignBlock="center">
-                  <Box xcss={progressCountStyle}>
-                    <Stack space="space.050" alignInline="center">
-                      <Heading size="xlarge">{answeredCount}/{HANDOVER_FIELDS.length}</Heading>
-                      <Text size="small" color="color.text.subtle">Completed</Text>
-                      <ProgressBar
-                        value={answeredCount / HANDOVER_FIELDS.length}
-                        appearance={answeredCount === HANDOVER_FIELDS.length ? 'success' : 'default'}
-                        ariaLabel={`${answeredCount} of ${HANDOVER_FIELDS.length} sections answered`}
-                      />
-                    </Stack>
-                  </Box>
+                {/* A donut of answered against unanswered sections, its count
+                    under it, and the section checklist beside it. UI Kit's
+                    DonutChart prints its own text in the hole (the total and
+                    "Total value") at a fixed size, and no prop changes or
+                    hides it. Seen live: the text fits a 124px hole and is cut
+                    off in a 108px one, and a 148px ring in a 150px chart was
+                    clipped at its top and left by the chart's own margin. So
+                    the hole is 124px, the ring 140px across and the chart
+                    160px wide, leaving 10px on each side. The checklist drops below only when the card is too
+                    narrow for both. The chart is taller than wide to leave
+                    room for its legend. */}
+                <Inline space="space.150" alignBlock="center" shouldWrap>
+                  <Stack space="space.050" alignInline="center">
+                    <DonutChart
+                      data={progressChart.data}
+                      labelAccessor="label"
+                      valueAccessor="count"
+                      colorAccessor="label"
+                      colorPalette={progressChart.palette}
+                      width={160}
+                      height={180}
+                      innerRadius={62}
+                      outerRadius={70}
+                      hideMenu
+                      showBorder={false}
+                    />
+                    <Text weight="semibold">{progressChart.summary} Completed</Text>
+                  </Stack>
                   <Stack space="space.100">
                     {sectionStatuses.map(({ field, status }) => (
                       <Inline key={field.name} space="space.100" alignBlock="center">
@@ -1012,6 +1108,21 @@ const App = () => {
                     </Inline>
                   </Box>
                 ))}
+              </Stack>
+            </Box>
+
+            <Box xcss={cardStyle}>
+              <Stack space="space.150">
+                <CardHeader icon="info" title="Issue context" />
+                <SummaryRow label="Project" value={issueKey ? issueKey.split('-')[0] : '—'} />
+                <SummaryRow label="Issue" value={issueKey || '—'} />
+                <SummaryRow
+                  label="Governance profile"
+                  value={interviewProfile?.regulationTags?.join(', ') || 'Standard'}
+                />
+                <Text size="small" color="color.text.subtle">
+                  Context is read from the Jira issue and interview profile. This panel does not change issue fields.
+                </Text>
               </Stack>
             </Box>
 

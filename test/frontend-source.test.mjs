@@ -13,9 +13,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND_FILES = ['src/frontend/index.jsx', 'src/frontend/governance.jsx'];
 
 // The UI Kit components from @forge/react that this project is allowed to use.
+// DonutChart is a UI Kit export (the DonutChart page in the UI Kit docs and
+// @forge/react's own typings); the project owner chose it for the progress card.
 const UI_KIT_COMPONENTS = new Set([
   'Badge', 'BarChart', 'Box', 'Button', 'ButtonGroup', 'Calendar', 'Checkbox', 'Code',
-  'CodeBlock', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
+  'CodeBlock', 'DatePicker', 'DonutChart', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
   'FormHeader', 'FormSection', 'Heading', 'HelperMessage', 'HorizontalBarChart',
   'HorizontalStackBarChart', 'Icon', 'Inline', 'Label', 'LineChart', 'LinkButton',
   'List', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter',
@@ -191,14 +193,31 @@ test('the issue panel keeps the interview on the left and the status cards on th
   assert.equal(source.split('sectionStatuses.map(').length - 1, 3);
 });
 
-test('the progress card shows the count and the section checklist, not a chart', () => {
+test('the progress card draws a thin donut with a wide hole, the count under it and the checklist beside it', () => {
   const source = read('src/frontend/index.jsx');
-  // DonutChart adds its own centre total and legend, which crowded the
-  // narrow column and could not say "2/5 Completed".
-  assert.doesNotMatch(source, /<DonutChart|<PieChart/);
   const card = source.slice(source.indexOf('title="Handover progress"'), source.indexOf('title="Agent interactions"'));
-  assert.match(card, /\{answeredCount\}\/\{HANDOVER_FIELDS\.length\}/);
-  assert.match(card, /Completed/);
+  assert.match(card, /<DonutChart/);
+  const size = (name) => Number(new RegExp(name + '=\\{(\\d+)\\}').exec(card)?.[1] ?? NaN);
+  // The chart's own hole text ("5 Total value") was seen in full in a 124px
+  // hole and cut off in a 108px one (and in a 96px one), so the hole stays at
+  // least 124px.
+  assert.ok(size('innerRadius') * 2 >= 124, 'the hole is wide enough for the chart text');
+  assert.ok(size('outerRadius') > size('innerRadius'));
+  // The chart keeps a margin of its own: a 148px ring in a 150px chart was
+  // clipped at the top and left. Leave at least 20px.
+  assert.ok(size('outerRadius') * 2 <= size('width') - 20, 'the ring fits inside the chart margin');
+  assert.ok(size('height') > size('outerRadius') * 2, 'there is room for the legend under the ring');
+  // The checklist sits beside the donut and wraps below it only when the
+  // card is too narrow.
+  assert.match(card, /<Inline space="space\.150" alignBlock="center" shouldWrap>\s*<Stack space="space\.050" alignInline="center">\s*<DonutChart/);
+  // The side column leaves the card room for both: its minimum width, less
+  // the card's 16px padding on each side, holds the chart, a 12px gap and a
+  // 170px checklist.
+  const side = /sideColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
+  const sideMin = Number(/minWidth: '(\d+)px'/.exec(side)?.[1] ?? NaN);
+  assert.ok(sideMin - 32 >= size('width') + 12 + 175, 'the progress card fits the donut and the checklist side by side');
+  assert.match(card, /colorPalette=\{progressChart\.palette\}/);
+  assert.match(card, /\{progressChart\.summary\} Completed/);
   assert.match(card, /sectionStatuses\.map\(/);
 });
 
@@ -287,14 +306,44 @@ test('every title-and-control row either wraps or lets its text shrink', () => {
   }
 });
 
-test('the main column can shrink to a narrow panel before the side column wraps below it', () => {
+test('the two columns stay side by side and their minimum widths fit a 640px panel', () => {
   const source = read('src/frontend/index.jsx');
   const main = /mainColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
   const side = /sideColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
   const px = (css, name) => Number(new RegExp(name + ": '(\\d+)px'").exec(css)?.[1] ?? NaN);
-  // Both columns together, with the 16px gap, must fit a 640px panel.
-  assert.ok(px(main, 'minWidth') + px(side, 'width') + 16 <= 640, 'the two columns fit 640px');
+  // The columns do not wrap, so their minimum widths plus the 16px gap must
+  // fit a 640px panel.
+  assert.ok(px(main, 'minWidth') + px(side, 'minWidth') + 16 <= 640, 'the two columns fit 640px');
+  assert.match(source, /<Inline space="space\.200" alignBlock="start" shouldWrap=\{false\}>/);
   assert.match(main, /flexGrow: '1'/);
+});
+
+test('nothing in the main column can run into the side column', () => {
+  const source = read('src/frontend/index.jsx');
+  // UI Kit's ProgressTracker line once ran past the main column into the donut.
+  assert.match(source, /mainColumnStyle = xcss\(\{[^}]*overflowX: 'hidden'/);
+  assert.match(source, /trackerStyle = xcss\(\{[^}]*maxWidth: '100%'/);
+});
+
+test('the step line runs from the first dot to the last, level with the dots', () => {
+  const source = read('src/frontend/index.jsx');
+  assert.doesNotMatch(source, /<ProgressTracker/);
+  assert.match(source, /<StepRow steps=\{stage\.steps\} \/>/);
+  const row = source.slice(source.indexOf('function StepRow'), source.indexOf('// The activity events as a timeline'));
+  // Each column is a quarter of the row, so the labels sit under the dots.
+  assert.match(source, /stepColumnStyle = xcss\(\{ width: '25%'/);
+  // The dot sits between two half-lines on one row, and the label under it.
+  assert.ok(row.indexOf('halfLineStyle') < row.indexOf('xcss={dotStyle}'));
+  assert.ok(row.lastIndexOf('halfLineStyle') > row.indexOf('xcss={dotStyle}'));
+  // Box takes borderColor only through xcss, never as a prop.
+  assert.doesNotMatch(row, /<Box[^>]*\sborderColor=/);
+  for (const state of ['visited', 'current', 'unvisited']) {
+    assert.match(source, new RegExp(`${state}: xcss\\(\\{ \\.\\.\\.stepDotBase, borderColor: 'color\\.border`), state);
+  }
+  assert.ok(row.indexOf('{step.label}') > row.lastIndexOf('halfLineStyle'));
+  // No line before the first dot or after the last.
+  assert.match(row, /index === 0 \? undefined/);
+  assert.match(row, /index === steps\.length - 1 \? undefined/);
 });
 
 test('frontend files do not use client storage or dangerous HTML', () => {
