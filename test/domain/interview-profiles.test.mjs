@@ -2,9 +2,12 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 
 import {
+  buildProfileChoice,
   classifyIssueKind,
   describeInterviewProfile,
+  listProfileChoices,
   matchRegulationProfiles,
+  normalizeProfileChoice,
   SECTION_KEYS,
   selectInterviewProfile,
 } from '../../src/domain/interview-profiles.js';
@@ -219,4 +222,76 @@ test('a profile description never repeats raw label text beyond matched labels',
   );
 
   assert.equal(description.detail.includes('team-a'), false);
+});
+
+test('a manual choice replaces the labels and says it was chosen', () => {
+  const labels = ['iso-26262'];
+  const auto = selectInterviewProfile({ issueTypeName: 'Task', labels });
+  assert.equal(auto.profileId, 'iso-26262');
+
+  const manual = selectInterviewProfile({
+    issueTypeName: 'Task',
+    labels,
+    choice: { recordType: 'interview-profile-choice', profileId: 'iso-14971', setBy: 'user-1', setAt: '2026-12-08T10:00:00.000Z' },
+  });
+  assert.equal(manual.profileId, 'iso-14971');
+  assert.equal(manual.source, 'manual');
+  assert.deepEqual(manual.regulationTags, ['ISO 14971']);
+  assert.deepEqual(manual.matchedLabels, []);
+  assert.deepEqual(manual.choice, { setBy: 'user-1', setAt: '2026-12-08T10:00:00.000Z' });
+  assert.equal(manual.questions.length, 5);
+  assert.notDeepEqual(manual.questions, auto.questions);
+});
+
+test('the standard choice uses the default wording and no regulation tags', () => {
+  const profile = selectInterviewProfile({
+    issueTypeName: 'Hazard',
+    labels: ['iso-14971'],
+    choice: { profileId: 'standard' },
+  });
+  const plain = selectInterviewProfile({ issueTypeName: 'Task', labels: [] });
+  assert.equal(profile.source, 'manual');
+  assert.equal(profile.profileId, 'default');
+  assert.deepEqual(profile.regulationTags, []);
+  assert.deepEqual(profile.questions, plain.questions);
+});
+
+test('a stored choice that is not a known profile is ignored', () => {
+  for (const choice of [null, undefined, 'iso-14971', {}, { profileId: 'iso-99999' }, { profileId: 'auto' }, { profileId: '<script>' }]) {
+    const profile = selectInterviewProfile({ issueTypeName: 'Task', labels: ['iec-62304'], choice });
+    assert.equal(profile.source, 'compliance-label', JSON.stringify(choice));
+    assert.equal(profile.profileId, 'iec-62304');
+    assert.equal(profile.choice, null);
+  }
+});
+
+test('stored choice details are kept only when they are well formed', () => {
+  assert.deepEqual(normalizeProfileChoice({ profileId: 'iso-13485', setBy: 5, setAt: 'not a date' }), { profileId: 'iso-13485', setBy: null, setAt: null });
+  assert.deepEqual(normalizeProfileChoice({ profileId: 'standard', setBy: 'u1', setAt: '2026-12-08T10:00:00.000Z' }), { profileId: 'standard', setBy: 'u1', setAt: '2026-12-08T10:00:00.000Z' });
+});
+
+test('the profile options are automatic, each regulation, then standard', () => {
+  const choices = listProfileChoices();
+  assert.equal(choices[0].value, 'auto');
+  assert.equal(choices.at(-1).value, 'standard');
+  assert.deepEqual(choices.slice(1, -1).map((choice) => choice.value), ['iso-14971', 'iso-26262', 'iec-62304', 'iso-13485']);
+  assert.equal(new Set(choices.map((choice) => choice.value)).size, choices.length);
+});
+
+test('building a choice: automatic stores nothing, unknown profiles are refused', () => {
+  assert.equal(buildProfileChoice({ profileId: 'auto', accountId: 'u1', now: '2026-12-08T10:00:00.000Z' }), null);
+  assert.deepEqual(buildProfileChoice({ profileId: 'iso-14971', accountId: 'u1', now: '2026-12-08T10:00:00.000Z' }), {
+    recordType: 'interview-profile-choice',
+    profileId: 'iso-14971',
+    setBy: 'u1',
+    setAt: '2026-12-08T10:00:00.000Z',
+  });
+  assert.throws(() => buildProfileChoice({ profileId: 'iso-99999', accountId: 'u1', now: 'x' }), /listed interview profiles/);
+});
+
+test('a manual choice is described as chosen on this issue', () => {
+  const regulation = describeInterviewProfile(selectInterviewProfile({ choice: { profileId: 'iso-26262' } }));
+  assert.match(regulation.detail, /ISO 26262 profile, chosen on this issue/);
+  const standard = describeInterviewProfile(selectInterviewProfile({ choice: { profileId: 'standard' } }));
+  assert.match(standard.detail, /Standard questions were chosen/);
 });

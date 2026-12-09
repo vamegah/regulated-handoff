@@ -4,13 +4,20 @@ import ForgeReconciler, {
   Badge,
   Box,
   Button,
+  DonutChart,
   Heading,
   Icon,
   Inline,
   Link,
   Lozenge,
-  ProgressBar,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
+  ModalTransition,
   ProgressTracker,
+  RadioGroup,
   SectionMessage,
   Spinner,
   Stack,
@@ -25,6 +32,7 @@ import { requestJira, rovo, view } from '@forge/bridge';
 import { getIssuePanelRecordAccess, saveIssuePanelDraft } from '../services/issue-panel-drafts.js';
 import { readIssueProperty } from '../services/jira-issue-properties.js';
 import { startManualCaptureRequest } from '../services/capture-requests.js';
+import { saveProfileChoice } from '../services/profile-choice.js';
 import { readIssueClassification } from '../services/issue-classification.js';
 import { readTextInputValue } from '../domain/form-input.js';
 import {
@@ -35,6 +43,8 @@ import {
   describeExpertRecord,
   describeHandoverStage,
   describePendingRequest,
+  describeProgressChart,
+  describeStepStatus,
   formatRelativeTime,
   formatTimestamp,
   getSectionStatus,
@@ -44,7 +54,12 @@ import {
 } from '../domain/panel-view.js';
 import {
   describeInterviewProfile,
+  listProfileChoices,
+  normalizeProfileChoice,
+  PROFILE_AUTO,
+  PROFILE_CHOICE_KEY,
   selectInterviewProfile,
+  summarizeProfileName,
 } from '../domain/interview-profiles.js';
 
 // Card styles. UI Kit accepts only Atlassian design tokens here, so the
@@ -165,6 +180,36 @@ function SectionRow({ number, field, question, status, isOpen, onToggle, childre
   );
 }
 
+// The activity events as a timeline: a coloured dot per event with a line
+// down to the next one. Used in the activity card and in its dialog.
+function ActivityTimeline({ items }) {
+  return (
+    <Stack space="space.0">
+      {items.map((item, index) => (
+        <Inline key={item.key} space="space.100" alignBlock="stretch">
+          <Stack space="space.025" alignInline="center">
+            <Box paddingBlockStart="space.050">
+              <Box xcss={{ ...activityDotStyle, backgroundColor: item.token }} />
+            </Box>
+            {index < items.length - 1 ? <Box xcss={timelineLineStyle} /> : null}
+          </Stack>
+          <Box paddingBlockEnd={index < items.length - 1 ? 'space.150' : 'space.0'}>
+            <Stack space="space.025">
+              <Text size="small" weight="semibold">{item.title}</Text>
+              {item.actor ? (
+                <Text size="small" color="color.text.subtle">
+                  by <User accountId={item.actor} />
+                </Text>
+              ) : null}
+              <Text size="small" color="color.text.subtlest">{item.time}</Text>
+            </Stack>
+          </Box>
+        </Inline>
+      ))}
+    </Stack>
+  );
+}
+
 // Keep these property keys stable across application versions.
 const PROPERTY_KEY = 'regulated-handoff-context.record.v1';
 const CAPTURE_PROPERTY_KEY = 'regulated-handoff-context.capture.v1';
@@ -192,6 +237,14 @@ const App = () => {
   const [pendingCapture, setPendingCapture] = useState(null);
   // Which question wording Rovo will use for this issue. Display only.
   const [interviewProfile, setInterviewProfile] = useState(null);
+  // The issue's labels and type, and a manual profile choice if one is saved.
+  const [classification, setClassification] = useState(null);
+  const [profileChoice, setProfileChoice] = useState(null);
+  // Which dialog is open: 'profile', 'progress', 'activity', or none.
+  const [dialog, setDialog] = useState(null);
+  const [profileDraft, setProfileDraft] = useState(PROFILE_AUTO);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileError, setProfileError] = useState('');
   // Whether this site has Rovo, so the "Open Rovo Agent" button can work.
   const [rovoEnabled, setRovoEnabled] = useState(false);
   // The section row that is open. Only one is open at a time.
@@ -264,8 +317,20 @@ const App = () => {
               { requestJira }
             );
 
+            // A saved manual choice replaces the label matching. An unreadable
+            // choice leaves the automatic profile in place.
+            let choice = null;
+
+            try {
+              choice = await readIssueProperty(requestJira, currentIssueKey, PROFILE_CHOICE_KEY);
+            } catch (choiceError) {
+              console.warn('Interview profile choice unavailable:', choiceError?.message);
+            }
+
             if (active) {
-              setInterviewProfile(selectInterviewProfile(classification));
+              setClassification(classification);
+              setProfileChoice(choice);
+              setInterviewProfile(selectInterviewProfile({ ...classification, choice }));
             }
           } catch (profileError) {
             console.warn('Interview profile unavailable:', profileError?.message);
@@ -371,6 +436,52 @@ const App = () => {
     setError('');
   };
 
+  const openDialog = (name) => {
+    setProfileError('');
+    setDialog(name);
+  };
+
+  const closeDialog = () => {
+    if (!savingProfile) {
+      setDialog(null);
+    }
+  };
+
+  const openProfileDialog = () => {
+    setProfileDraft(normalizeProfileChoice(profileChoice)?.profileId ?? PROFILE_AUTO);
+    openDialog('profile');
+  };
+
+  // Save the chosen profile as an issue property, as this user. Rovo reads it
+  // the next time it asks for the interview questions.
+  const saveProfile = async () => {
+    try {
+      setSavingProfile(true);
+      setProfileError('');
+
+      const result = await saveProfileChoice({
+        requestJira,
+        issueKey,
+        accountId,
+        profileId: profileDraft,
+      });
+
+      setProfileChoice(result.choice);
+      setInterviewProfile(selectInterviewProfile({ ...classification, choice: result.choice }));
+      setDialog(null);
+      setError('');
+      setMessage(
+        result.choice
+          ? 'Interview profile updated. The Expert Handover agent uses these questions from now on.'
+          : 'The interview profile follows the issue labels and type again.'
+      );
+    } catch (err) {
+      setProfileError(err.message || 'The interview profile could not be saved.');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
   // Start the interview without a "Handover" workflow status. This writes the
   // same pending request the Jira trigger writes; it collects no answers.
   const startInterview = async () => {
@@ -472,6 +583,7 @@ const App = () => {
   const agentStatus = describeAgentStatus(existingRecord, pendingCapture);
   const artifacts = describeArtifacts(existingRecord);
   const activity = buildActivityFeed(existingRecord, pendingCapture, 5);
+  const allActivity = buildActivityFeed(existingRecord, pendingCapture, 50);
   const stage = describeHandoverStage(existingRecord, pendingCapture);
   const profileText = interviewProfile
     ? describeInterviewProfile(interviewProfile)
@@ -485,6 +597,20 @@ const App = () => {
   const sectionStatuses = HANDOVER_FIELDS.map((field) => ({
     field,
     status: getSectionStatus(savedSections[field.name], form[field.name]),
+  }));
+
+  const progressChart = describeProgressChart(answeredCount, HANDOVER_FIELDS.length);
+
+  // The profile the labels and type give on their own, and the options shown
+  // when someone edits the profile.
+  const automaticProfile = classification
+    ? selectInterviewProfile({ ...classification, choice: null })
+    : null;
+  const savedProfileId = normalizeProfileChoice(profileChoice)?.profileId ?? PROFILE_AUTO;
+  const profileOptions = listProfileChoices().map((choice) => ({
+    name: 'interviewProfile',
+    value: choice.value,
+    label: choice.label,
   }));
 
   // The tailored question for a section, or the standard one.
@@ -568,7 +694,12 @@ const App = () => {
             {interviewProfile && !hasExpertRecord ? (
               <Box xcss={cardStyle}>
                 <Stack space="space.100">
-                  <CardTitle icon="document" title="Interview profile" />
+                  <Inline spread="space-between" alignBlock="center" space="space.100">
+                    <CardTitle icon="document" title="Interview profile" />
+                    <Button iconBefore="edit" onClick={openProfileDialog}>
+                      Edit profile
+                    </Button>
+                  </Inline>
                   <Box>
                     {interviewProfile.regulationTags.length > 0 ? (
                       <TagGroup>
@@ -587,6 +718,17 @@ const App = () => {
                   <Text size="small" color="color.text.subtle">
                     {profileText.detail}
                   </Text>
+                  {interviewProfile.choice?.setBy ? (
+                    <Inline space="space.050" alignBlock="center" shouldWrap>
+                      <Text size="small" color="color.text.subtlest">Chosen by</Text>
+                      <User accountId={interviewProfile.choice.setBy} />
+                      {interviewProfile.choice.setAt ? (
+                        <Text size="small" color="color.text.subtlest">
+                          on {formatTimestamp(interviewProfile.choice.setAt)}
+                        </Text>
+                      ) : null}
+                    </Inline>
+                  ) : null}
                 </Stack>
               </Box>
             ) : null}
@@ -742,34 +884,55 @@ const App = () => {
           <Stack space="space.200">
             <Box xcss={cardStyle}>
               <Stack space="space.150">
-                <CardTitle icon="dashboard" title="Handover progress" />
-                <Stack space="space.075">
-                  <Inline space="space.100" alignBlock="end">
-                    <Heading size="xlarge">
-                      {answeredCount}/{HANDOVER_FIELDS.length}
-                    </Heading>
-                    <Text color="color.text.subtle">Completed</Text>
-                  </Inline>
-                  <ProgressBar
-                    value={answeredCount / HANDOVER_FIELDS.length}
-                    appearance={answeredCount === HANDOVER_FIELDS.length ? 'success' : 'default'}
-                    ariaLabel={`${answeredCount} of ${HANDOVER_FIELDS.length} sections answered`}
-                  />
-                </Stack>
-                <Stack space="space.100">
-                  {sectionStatuses.map(({ field, status }) => (
-                    <Inline key={field.name} space="space.100" alignBlock="center">
-                      <StatusMark status={status} />
-                      <Text size="small">{field.label}</Text>
-                    </Inline>
-                  ))}
-                </Stack>
+                <Inline spread="space-between" alignBlock="center" space="space.100">
+                  <CardTitle icon="dashboard" title="Handover progress" />
+                  <Button appearance="link" onClick={() => openDialog('progress')}>
+                    View details
+                  </Button>
+                </Inline>
+                <Inline space="space.150" alignBlock="center" shouldWrap>
+                  <Stack space="space.025" alignInline="center">
+                    <DonutChart
+                      data={progressChart.data}
+                      labelAccessor="label"
+                      valueAccessor="count"
+                      colorAccessor="label"
+                      colorPalette={progressChart.palette}
+                      width={140}
+                      height={140}
+                      innerRadius={42}
+                      outerRadius={62}
+                      hideMenu
+                      showBorder={false}
+                    />
+                    <Heading size="medium">{progressChart.summary}</Heading>
+                    <Text size="small" color="color.text.subtle">Completed</Text>
+                  </Stack>
+                  <Stack space="space.100">
+                    {sectionStatuses.map(({ field, status }) => (
+                      <Inline key={field.name} space="space.100" alignBlock="center">
+                        <StatusMark status={status} />
+                        <Text size="small">{field.label}</Text>
+                      </Inline>
+                    ))}
+                  </Stack>
+                </Inline>
               </Stack>
             </Box>
 
             <Box xcss={cardStyle}>
               <Stack space="space.150">
-                <CardTitle icon="ai-agent" title="Agent interactions" />
+                <Inline spread="space-between" alignBlock="center" space="space.100">
+                  <CardTitle icon="ai-agent" title="Agent interactions" />
+                  {rovoEnabled ? (
+                    <Button
+                      appearance="link"
+                      onClick={() => openAgent(`What is the handover status for ${issueKey}?`)}
+                    >
+                      Open agent
+                    </Button>
+                  ) : null}
+                </Inline>
                 <Inline spread="space-between" alignBlock="start" space="space.100">
                   <Stack space="space.025">
                     <Text size="small" weight="semibold">{ROVO_AGENT.name} (Rovo)</Text>
@@ -808,40 +971,147 @@ const App = () => {
 
             <Box xcss={cardStyle}>
               <Stack space="space.150">
-                <CardTitle icon="recent" title="Activity" />
+                <Inline spread="space-between" alignBlock="center" space="space.100">
+                  <CardTitle icon="recent" title="Activity" />
+                  {allActivity.length > 0 ? (
+                    <Button appearance="link" onClick={() => openDialog('activity')}>
+                      View all activity
+                    </Button>
+                  ) : null}
+                </Inline>
                 {activity.length === 0 ? (
                   <Text size="small" color="color.text.subtle">No handover activity yet.</Text>
                 ) : (
-                  <Stack space="space.0">
-                    {activity.map((item, index) => (
-                      <Inline key={item.key} space="space.100" alignBlock="stretch">
-                        {/* The dot and the line down to the next event */}
-                        <Stack space="space.025" alignInline="center">
-                          <Box paddingBlockStart="space.050">
-                            <Box xcss={{ ...activityDotStyle, backgroundColor: item.token }} />
-                          </Box>
-                          {index < activity.length - 1 ? <Box xcss={timelineLineStyle} /> : null}
-                        </Stack>
-                        <Box paddingBlockEnd={index < activity.length - 1 ? 'space.150' : 'space.0'}>
-                          <Stack space="space.025">
-                            <Text size="small" weight="semibold">{item.title}</Text>
-                            {item.actor ? (
-                              <Text size="small" color="color.text.subtle">
-                                by <User accountId={item.actor} />
-                              </Text>
-                            ) : null}
-                            <Text size="small" color="color.text.subtlest">{item.time}</Text>
-                          </Stack>
-                        </Box>
-                      </Inline>
-                    ))}
-                  </Stack>
+                  <ActivityTimeline items={activity} />
                 )}
               </Stack>
             </Box>
           </Stack>
         </Box>
       </Inline>
+
+      {/* Edit profile: choose the question wording for this issue */}
+      <ModalTransition>
+        {dialog === 'profile' ? (
+          <Modal onClose={closeDialog}>
+            <ModalHeader>
+              <ModalTitle>Edit interview profile</ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <Stack space="space.150">
+                <Text>
+                  Choose which question wording the Expert Handover agent uses
+                  for this issue. The five stored sections stay the same.
+                </Text>
+                <Text size="small" color="color.text.subtle">
+                  Automatic currently gives: {summarizeProfileName(automaticProfile)}.
+                </Text>
+                <RadioGroup
+                  options={profileOptions}
+                  value={profileDraft}
+                  isDisabled={savingProfile}
+                  onChange={(event) => {
+                    // UI Kit sends a change event, not the value. See form-input.js.
+                    const value = readTextInputValue(event);
+
+                    if (value) {
+                      setProfileDraft(value);
+                    }
+                  }}
+                />
+                {profileError ? (
+                  <SectionMessage appearance="error">
+                    <Text>{profileError}</Text>
+                  </SectionMessage>
+                ) : null}
+              </Stack>
+            </ModalBody>
+            <ModalFooter>
+              <Button appearance="subtle" isDisabled={savingProfile} onClick={closeDialog}>
+                Cancel
+              </Button>
+              <Button
+                appearance="primary"
+                isDisabled={savingProfile || profileDraft === savedProfileId}
+                onClick={saveProfile}
+              >
+                {savingProfile ? 'Saving...' : 'Save profile'}
+              </Button>
+            </ModalFooter>
+          </Modal>
+        ) : null}
+      </ModalTransition>
+
+      {/* View details: the steps and the five sections */}
+      <ModalTransition>
+        {dialog === 'progress' ? (
+          <Modal onClose={closeDialog}>
+            <ModalHeader>
+              <ModalTitle>Handover progress details</ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <Stack space="space.200">
+                <Stack space="space.100">
+                  <Heading size="small">Steps</Heading>
+                  {stage.steps.length === 0 ? (
+                    <Text color="color.text.subtle">
+                      This record is not in a format this version recognises, so no steps are shown.
+                    </Text>
+                  ) : (
+                    stage.steps.map((step) => {
+                      const stepStatus = describeStepStatus(step.status);
+
+                      return (
+                        <Inline key={step.id} spread="space-between" alignBlock="center" space="space.100">
+                          <Text>{step.label}</Text>
+                          <Lozenge appearance={stepStatus.appearance}>{stepStatus.label}</Lozenge>
+                        </Inline>
+                      );
+                    })
+                  )}
+                </Stack>
+                <Stack space="space.100">
+                  <Heading size="small">The five sections</Heading>
+                  {sectionStatuses.map(({ field, status }, index) => (
+                    <Stack key={field.name} space="space.025">
+                      <Inline space="space.100" alignBlock="center">
+                        <StatusMark status={status} />
+                        <Text weight="semibold">{index + 1}. {field.label}</Text>
+                        <Text size="small" color="color.text.subtle">{status.label}</Text>
+                      </Inline>
+                      <Text size="small" color="color.text.subtle">{questionFor(field)}</Text>
+                    </Stack>
+                  ))}
+                </Stack>
+                <Text size="small" color="color.text.subtlest">
+                  {answeredCount} of {HANDOVER_FIELDS.length} sections are saved. Text typed
+                  but not yet saved shows as in progress and is not counted.
+                </Text>
+              </Stack>
+            </ModalBody>
+            <ModalFooter>
+              <Button appearance="primary" onClick={closeDialog}>Close</Button>
+            </ModalFooter>
+          </Modal>
+        ) : null}
+      </ModalTransition>
+
+      {/* View all activity: every recorded event, newest first */}
+      <ModalTransition>
+        {dialog === 'activity' ? (
+          <Modal onClose={closeDialog}>
+            <ModalHeader>
+              <ModalTitle>Handover activity</ModalTitle>
+            </ModalHeader>
+            <ModalBody>
+              <ActivityTimeline items={allActivity} />
+            </ModalBody>
+            <ModalFooter>
+              <Button appearance="primary" onClick={closeDialog}>Close</Button>
+            </ModalFooter>
+          </Modal>
+        ) : null}
+      </ModalTransition>
 
       {/* One line instead of a warning box: what this record is not */}
       <Text size="small" color="color.text.subtlest">

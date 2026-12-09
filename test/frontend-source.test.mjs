@@ -13,9 +13,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND_FILES = ['src/frontend/index.jsx', 'src/frontend/governance.jsx'];
 
 // The UI Kit components from @forge/react that this project is allowed to use.
+// DonutChart is a UI Kit export (see the DonutChart page in the UI Kit docs and
+// @forge/react's own typings). It was added to the list for the progress card.
 const UI_KIT_COMPONENTS = new Set([
   'Badge', 'BarChart', 'Box', 'Button', 'ButtonGroup', 'Calendar', 'Checkbox', 'Code',
-  'CodeBlock', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
+  'CodeBlock', 'DatePicker', 'DonutChart', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
   'FormHeader', 'FormSection', 'Heading', 'HelperMessage', 'HorizontalBarChart',
   'HorizontalStackBarChart', 'Icon', 'Inline', 'Label', 'LineChart', 'LinkButton',
   'List', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter',
@@ -186,8 +188,41 @@ test('the issue panel keeps the interview on the left and the status cards on th
   assert.ok(positions.every((position) => position > right), 'every status card is in the side column');
   assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'the cards keep their order');
 
-  // The section checklist and the answer rows use the same statuses.
-  assert.equal(source.split('sectionStatuses.map(').length - 1, 2);
+  // The answer rows, the progress checklist and the details dialog use the
+  // same statuses.
+  assert.equal(source.split('sectionStatuses.map(').length - 1, 3);
+});
+
+test('the progress card draws a donut from the shared chart data', () => {
+  const source = read('src/frontend/index.jsx');
+  assert.match(source, /<DonutChart/);
+  assert.match(source, /describeProgressChart\(answeredCount, HANDOVER_FIELDS\.length\)/);
+  assert.match(source, /colorPalette=\{progressChart\.palette\}/);
+});
+
+test('the issue panel has dialogs for the profile, the progress details and all activity', () => {
+  const source = read('src/frontend/index.jsx');
+  for (const name of ['profile', 'progress', 'activity']) {
+    assert.match(source, new RegExp(`dialog === '${name}'`), name);
+    assert.match(source, new RegExp(`openDialog\\('${name}'\\)|openProfileDialog`), name);
+  }
+  assert.match(source, /Edit profile/);
+  assert.match(source, /View details/);
+  assert.match(source, /View all activity/);
+  // Every dialog is wrapped in ModalTransition and closes with onClose.
+  assert.equal(source.split('<ModalTransition>').length - 1, 3);
+  assert.equal(source.split('<Modal onClose={closeDialog}>').length - 1, 3);
+});
+
+test('editing the profile saves through the shared service and reads the radio value from the event', () => {
+  const source = read('src/frontend/index.jsx');
+  assert.match(source, /saveProfileChoice\(\{/);
+  assert.match(source, /listProfileChoices\(\)/);
+  const radio = source.slice(source.indexOf('<RadioGroup'), source.indexOf('</ModalBody>', source.indexOf('<RadioGroup')));
+  assert.match(radio, /readTextInputValue\(event\)/);
+  assert.equal(/\(value\)\s*=>\s*setProfileDraft/.test(radio), false);
+  // The profile is chosen, never typed, so the panel offers no free text for it.
+  assert.equal(/<Textfield|<TextArea[^>]*profile/i.test(radio), false);
 });
 
 test('frontend files do not use client storage or dangerous HTML', () => {

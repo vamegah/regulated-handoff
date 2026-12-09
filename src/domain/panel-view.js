@@ -326,6 +326,35 @@ export function describeHandoverStage(record, pendingCapture) {
   return { status, steps };
 }
 
+// Data for the donut in the progress card: answered and not-answered
+// sections. A slice of zero is left out so the chart never draws an empty
+// arc. The colours are chart values (the UI Kit chart does not take tokens
+// in colorPalette); the governance page uses the same green.
+export function describeProgressChart(answered, total) {
+  const whole = Math.max(0, Math.trunc(total) || 0);
+  const done = Math.min(Math.max(0, Math.trunc(answered) || 0), whole);
+
+  return {
+    data: [
+      { label: 'Answered', count: done },
+      { label: 'Not answered', count: whole - done },
+    ].filter((slice) => slice.count > 0),
+    palette: [
+      { key: 'Answered', value: '#22A06B' },
+      { key: 'Not answered', value: '#DCDFE4' },
+    ],
+    summary: `${done}/${whole}`,
+  };
+}
+
+// Label and Lozenge appearance for a progress-tracker step, in the details
+// dialog.
+export function describeStepStatus(status) {
+  if (status === 'visited') return { label: 'Done', appearance: 'success' };
+  if (status === 'current') return { label: 'Current', appearance: 'inprogress' };
+  return { label: 'Not started', appearance: 'default' };
+}
+
 // Split stored text into paragraphs. UI Kit's Text does not keep line
 // breaks, so each paragraph is rendered as its own Text.
 export function splitParagraphs(value) {

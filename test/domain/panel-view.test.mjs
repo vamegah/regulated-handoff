@@ -9,6 +9,8 @@ import {
   describeExpertRecord,
   describeHandoverStage,
   describePendingRequest,
+  describeProgressChart,
+  describeStepStatus,
   formatRelativeTime,
   formatTimestamp,
   getSectionStatus,
@@ -363,4 +365,27 @@ test('the panel links a draft saved with a link relative to /wiki', () => {
   });
 
   assert.equal(confluence.href, '/wiki/pages/resumedraft.action?draftId=5570562&draftShareId=e4620529');
+});
+
+test('the progress donut shows answered and unanswered sections and drops empty slices', () => {
+  assert.deepEqual(describeProgressChart(2, 5).data, [
+    { label: 'Answered', count: 2 },
+    { label: 'Not answered', count: 3 },
+  ]);
+  assert.equal(describeProgressChart(2, 5).summary, '2/5');
+  assert.deepEqual(describeProgressChart(0, 5).data, [{ label: 'Not answered', count: 5 }]);
+  assert.deepEqual(describeProgressChart(5, 5).data, [{ label: 'Answered', count: 5 }]);
+  // Out-of-range counts are clamped, not drawn.
+  assert.deepEqual(describeProgressChart(9, 5).data, [{ label: 'Answered', count: 5 }]);
+  assert.deepEqual(describeProgressChart(-1, 5).data, [{ label: 'Not answered', count: 5 }]);
+  // Every slice has a colour.
+  const palette = describeProgressChart(2, 5).palette.map((entry) => entry.key);
+  for (const slice of describeProgressChart(2, 5).data) assert.ok(palette.includes(slice.label));
+});
+
+test('progress steps read as done, current or not started with valid tag appearances', () => {
+  assert.deepEqual(describeStepStatus('visited'), { label: 'Done', appearance: 'success' });
+  assert.deepEqual(describeStepStatus('current'), { label: 'Current', appearance: 'inprogress' });
+  assert.deepEqual(describeStepStatus('unvisited'), { label: 'Not started', appearance: 'default' });
+  assert.deepEqual(describeStepStatus(undefined), { label: 'Not started', appearance: 'default' });
 });

@@ -26,11 +26,93 @@ const SECTION_TITLES = {
   outstandingKnowledge: 'Outstanding knowledge',
 };
 
+// The issue property that holds a person's manual profile choice for one
+// issue. No property means the profile follows the labels and issue type.
+export const PROFILE_CHOICE_KEY = 'regulated-handoff-context.profile.v1';
+
+// Choice values besides the regulation ids (see REGULATION_PROFILES).
+export const PROFILE_AUTO = 'auto';
+export const PROFILE_STANDARD = 'standard';
+
+// The options offered when someone edits the profile on an issue.
+export function listProfileChoices() {
+  return [
+    { value: PROFILE_AUTO, label: 'Automatic: follow the issue labels and type' },
+    ...REGULATION_PROFILES.map((profile) => ({ value: profile.id, label: profile.name })),
+    { value: PROFILE_STANDARD, label: 'Standard questions' },
+  ];
+}
+
+function isKnownProfileId(profileId) {
+  return (
+    profileId === PROFILE_STANDARD ||
+    REGULATION_PROFILES.some((profile) => profile.id === profileId)
+  );
+}
+
+// Read a stored choice. Anything that is not a known profile is ignored, so
+// a hand-edited property can only select a profile the app already ships.
+export function normalizeProfileChoice(value) {
+  if (!value || typeof value !== 'object' || !isKnownProfileId(value.profileId)) {
+    return null;
+  }
+
+  return {
+    profileId: value.profileId,
+    setBy: typeof value.setBy === 'string' && value.setBy ? value.setBy : null,
+    setAt: typeof value.setAt === 'string' && !Number.isNaN(Date.parse(value.setAt)) ? value.setAt : null,
+  };
+}
+
+// The record to store for a choice, or null when the choice is automatic
+// (the property is then removed).
+export function buildProfileChoice({ profileId, accountId, now }) {
+  if (profileId === PROFILE_AUTO) {
+    return null;
+  }
+
+  if (!isKnownProfileId(profileId)) {
+    throw new Error('Choose one of the listed interview profiles.');
+  }
+
+  return {
+    recordType: 'interview-profile-choice',
+    profileId,
+    setBy: accountId || null,
+    setAt: now,
+  };
+}
+
+// The profile's name in a sentence: the regulation names, the issue type, or
+// "standard questions".
+export function summarizeProfileName(profile) {
+  if (!profile) return 'standard questions';
+  if (profile.regulationTags.length > 0) return profile.regulationTags.join(', ');
+  if (profile.source === 'issue-type') return `${profile.issueKind} issue questions`;
+  return 'standard questions';
+}
+
 // Plain-language summary of a profile for the issue panel, so a user can see
 // which wording the interview will use without opening Rovo.
 export function describeInterviewProfile(profile) {
   if (!profile) {
     return { headline: '', detail: '' };
+  }
+
+  if (profile.source === 'manual') {
+    if (profile.regulationTags.length > 0) {
+      const names = profile.regulationTags.join(', ');
+
+      return {
+        headline: `Interview profile: ${names}`,
+        detail: `Questions follow the ${names} profile, chosen on this issue. Suggested regulation tags for the Confluence draft: ${names}.`,
+      };
+    }
+
+    return {
+      headline: 'Interview profile: standard questions',
+      detail: 'Standard questions were chosen on this issue. Choose Automatic to follow the issue labels and type again.',
+    };
   }
 
   if (profile.source === 'compliance-label') {
@@ -422,11 +504,25 @@ export function matchRegulationProfiles(labels) {
 
 // Build the five questions for one issue. Precedence for each section:
 // regulation profile, then issue-type override, then the default question.
-export function selectInterviewProfile({ issueTypeName, labels } = {}) {
+//
+// `choice` is a manual choice stored on the issue. When it names a known
+// profile it replaces the label and issue-type matching.
+export function selectInterviewProfile({ issueTypeName, labels, choice } = {}) {
   const issueKind = classifyIssueKind(issueTypeName);
-  const regulations = matchRegulationProfiles(labels);
-  const primary = regulations[0]?.profile ?? null;
-  const kindQuestions = ISSUE_KIND_PROFILES[issueKind] ?? {};
+  const manual = normalizeProfileChoice(choice);
+  let regulations;
+  let primary;
+  let kindQuestions = ISSUE_KIND_PROFILES[issueKind] ?? {};
+
+  if (manual) {
+    primary = REGULATION_PROFILES.find((profile) => profile.id === manual.profileId) ?? null;
+    regulations = primary ? [{ profile: primary, label: null }] : [];
+    // "Standard questions" means the default wording, not the issue type's.
+    if (!primary) kindQuestions = {};
+  } else {
+    regulations = matchRegulationProfiles(labels);
+    primary = regulations[0]?.profile ?? null;
+  }
 
   const questions = SECTION_KEYS.map((section) => {
     const chosen =
@@ -443,17 +539,20 @@ export function selectInterviewProfile({ issueTypeName, labels } = {}) {
   });
 
   let source = 'default';
-  if (primary) source = 'compliance-label';
+  if (manual) source = 'manual';
+  else if (primary) source = 'compliance-label';
   else if (issueKind !== 'general') source = 'issue-type';
 
   return {
-    profileId: primary?.id ?? (issueKind === 'general' ? 'default' : issueKind),
+    profileId: primary?.id ?? (manual || issueKind === 'general' ? 'default' : issueKind),
     source,
     issueKind,
     // Names come from the profile table, never from raw label text, so the
     // tags are always known values.
     regulationTags: regulations.map((match) => match.profile.name),
-    matchedLabels: regulations.map((match) => match.label),
+    matchedLabels: manual ? [] : regulations.map((match) => match.label),
+    // Who chose the profile and when, for a manual choice.
+    choice: manual ? { setBy: manual.setBy, setAt: manual.setAt } : null,
     questions,
   };
 }

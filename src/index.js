@@ -28,7 +28,7 @@ import {
   getHandoverConfluencePage,
   updateHandoverConfluenceDraft,
 } from './services/confluence.js';
-import { selectInterviewProfile } from './domain/interview-profiles.js';
+import { PROFILE_CHOICE_KEY, selectInterviewProfile } from './domain/interview-profiles.js';
 import { normalizeInvocationContext } from './domain/invocation-context.js';
 import { readIssueClassification } from './services/issue-classification.js';
 import { randomUUID } from 'node:crypto';
@@ -1377,7 +1377,22 @@ export async function queryExpertContext(payload, context, dependencies = {}) {
         );
       }
 
-      interviewProfile = selectInterviewProfile(classification);
+      // A manual choice on the issue replaces the label matching. The choice
+      // only tailors question wording, so an unreadable property falls back
+      // to the automatic profile instead of failing the whole query.
+      let profileChoice = null;
+
+      try {
+        profileChoice = await readProperty(issueKey, PROFILE_CHOICE_KEY);
+      } catch (choiceError) {
+        logger.warn(
+          'Interview profile choice unreadable, using the automatic profile:',
+          issueKey,
+          choiceError?.message
+        );
+      }
+
+      interviewProfile = selectInterviewProfile({ ...classification, choice: profileChoice });
 
       // Metadata only, so a wrong profile can be diagnosed from `forge logs`.
       // Label text and expert answers are never logged.

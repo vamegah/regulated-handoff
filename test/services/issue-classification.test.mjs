@@ -199,3 +199,55 @@ test('without a route helper the browser builder percent-encodes the issue key',
     '/rest/api/3/issue/REG-5%2F..%2F..%2Fx%3Fy?fields=issuetype,labels'
   );
 });
+
+test('context query uses a manual profile choice stored on the issue', async () => {
+  const choice = { recordType: 'interview-profile-choice', profileId: 'iso-26262', setBy: 'u1', setAt: '2026-12-08T10:00:00.000Z' };
+  const result = await queryExpertContext(
+    { issueKey: 'CLSD-7' },
+    { principal: { accountId: 'expert-1' } },
+    {
+      logger: quietLogger,
+      readProperty: async (key, property) => (property === 'regulated-handoff-context.profile.v1' ? choice : null),
+      readIssueClassification: async () => ({ issueTypeName: 'Task', labels: ['iso-14971'] }),
+    }
+  );
+  assert.equal(result.success, true);
+  assert.equal(result.interviewProfile.source, 'manual');
+  assert.equal(result.interviewProfile.profileId, 'iso-26262');
+  assert.deepEqual(result.interviewProfile.regulationTags, ['ISO 26262']);
+});
+
+test('an unreadable profile choice falls back to the labels and is logged', async () => {
+  const warnings = [];
+  const result = await queryExpertContext(
+    { issueKey: 'CLSD-7' },
+    { principal: { accountId: 'expert-1' } },
+    {
+      logger: { ...quietLogger, warn: (...args) => warnings.push(args) },
+      readProperty: async (key, property) => {
+        if (property === 'regulated-handoff-context.profile.v1') throw new Error('Unable to retrieve Jira property (500).');
+        return null;
+      },
+      readIssueClassification: async () => ({ issueTypeName: 'Task', labels: ['iso-14971'] }),
+    }
+  );
+  assert.equal(result.success, true);
+  assert.equal(result.interviewProfile.source, 'compliance-label');
+  assert.equal(result.interviewProfile.profileId, 'iso-14971');
+  assert.match(String(warnings[0]), /Interview profile choice unreadable/);
+});
+
+test('a manual profile choice is not read once a handover record exists', async () => {
+  const reads = [];
+  const record = { recordType: 'expert-handover', version: 1, sections: {} };
+  const result = await queryExpertContext(
+    { issueKey: 'CLSD-7' },
+    { principal: { accountId: 'expert-1' } },
+    {
+      logger: quietLogger,
+      readProperty: async (key, property) => { reads.push(property); return property === 'regulated-handoff-context.record.v1' ? record : null; },
+    }
+  );
+  assert.equal(result.hasHandover, true);
+  assert.equal(reads.includes('regulated-handoff-context.profile.v1'), false);
+});
