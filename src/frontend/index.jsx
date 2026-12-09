@@ -108,7 +108,7 @@ const sectionRowStyle = xcss({
 // One label and value on a line, for the saved-record summary.
 function SummaryRow({ label, value }) {
   return (
-    <Inline spread="space-between" alignBlock="center" space="space.100">
+    <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
       <Text color="color.text.subtle">{label}</Text>
       <Text weight="medium">{value}</Text>
     </Inline>
@@ -143,34 +143,44 @@ function StatusMark({ status }) {
   return <Icon glyph={status.icon} label="" size="small" color={status.iconColor} />;
 }
 
+// The answer row's two parts. The text part has a 200px minimum and takes
+// the room that is left; the status part is 150px and never narrower, so
+// "Not started" stays on one line. When a row is too narrow for both, the
+// status drops under the title instead of squeezing.
+const rowTextStyle = xcss({ width: '1px', minWidth: '200px', flexGrow: '1' });
+const rowStatusStyle = xcss({ width: '150px', minWidth: '150px' });
+
 // One of the five answers: number, title and question on the left, the
-// status and a chevron on the right (as in the mockup). The question sits
-// under the title so the row still fits a narrow panel. The chevron opens
+// status and a chevron on the right (as in the mockup). The chevron opens
 // and closes the answer below.
 function SectionRow({ number, field, question, status, isOpen, onToggle, children }) {
   return (
     <Box xcss={sectionRowStyle}>
       <Stack space="space.150">
-        <Inline spread="space-between" alignBlock="center" space="space.150">
-          <Inline space="space.150" alignBlock="center">
-            <Badge appearance="primary">{number}</Badge>
-            <Stack space="space.025">
-              <Text weight="semibold">{field.label}</Text>
-              <Text size="small" color="color.text.subtle">{question}</Text>
-            </Stack>
-          </Inline>
-          <Inline space="space.100" alignBlock="center">
-            <StatusMark status={status} />
-            <Text size="small">{status.label}</Text>
-            <Tooltip content={isOpen ? 'Hide the answer' : 'Show the answer'}>
-              <Button
-                appearance="subtle"
-                spacing="compact"
-                iconBefore={isOpen ? 'chevron-up' : 'chevron-down'}
-                onClick={onToggle}
-              />
-            </Tooltip>
-          </Inline>
+        <Inline alignBlock="center" space="space.150" shouldWrap>
+          <Box xcss={rowTextStyle}>
+            <Inline space="space.150" alignBlock="center">
+              <Badge appearance="primary">{number}</Badge>
+              <Stack space="space.025">
+                <Text weight="semibold">{field.label}</Text>
+                <Text size="small" color="color.text.subtle">{question}</Text>
+              </Stack>
+            </Inline>
+          </Box>
+          <Box xcss={rowStatusStyle}>
+            <Inline space="space.100" alignBlock="center">
+              <StatusMark status={status} />
+              <Text size="small">{status.label}</Text>
+              <Tooltip content={isOpen ? 'Hide the answer' : 'Show the answer'}>
+                <Button
+                  appearance="subtle"
+                  spacing="compact"
+                  iconBefore={isOpen ? 'chevron-up' : 'chevron-down'}
+                  onClick={onToggle}
+                />
+              </Tooltip>
+            </Inline>
+          </Box>
         </Inline>
         {isOpen ? children : null}
       </Stack>
@@ -623,7 +633,7 @@ const App = () => {
         <Box xcss={mainColumnStyle}>
           <Stack space="space.300">
             {/* Jira shows the panel title above this. One status tag for the handover. */}
-            <Inline spread="space-between" alignBlock="center" space="space.200">
+            <Inline spread="space-between" alignBlock="center" space="space.200" shouldWrap>
               <Text color="color.text.subtle">
                 Capture, validate and keep the expert knowledge for this regulated handover.
               </Text>
@@ -692,7 +702,7 @@ const App = () => {
             {interviewProfile && !hasExpertRecord ? (
               <Box xcss={cardStyle}>
                 <Stack space="space.100">
-                  <Inline spread="space-between" alignBlock="center" space="space.100">
+                  <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
                     <CardTitle icon="document" title="Interview profile" />
                     <Button iconBefore="edit" onClick={openProfileDialog}>
                       Edit profile
@@ -849,7 +859,7 @@ const App = () => {
 
                 {!isRecordLocked ? (
                   <Inline spread="space-between" alignBlock="center" space="space.150" shouldWrap>
-                    <Inline space="space.100" alignBlock="center">
+                    <Inline space="space.100" alignBlock="center" shouldWrap>
                       <Button
                         appearance="primary"
                         isDisabled={saving}
@@ -882,7 +892,7 @@ const App = () => {
           <Stack space="space.200">
             <Box xcss={cardStyle}>
               <Stack space="space.150">
-                <Inline spread="space-between" alignBlock="center" space="space.100">
+                <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
                   <CardTitle icon="dashboard" title="Handover progress" />
                   <Button appearance="link" onClick={() => openDialog('progress')}>
                     View details
@@ -920,7 +930,7 @@ const App = () => {
 
             <Box xcss={cardStyle}>
               <Stack space="space.150">
-                <Inline spread="space-between" alignBlock="center" space="space.100">
+                <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
                   <CardTitle icon="ai-agent" title="Agent interactions" />
                   {rovoEnabled ? (
                     <Button
@@ -931,7 +941,7 @@ const App = () => {
                     </Button>
                   ) : null}
                 </Inline>
-                <Inline spread="space-between" alignBlock="start" space="space.100">
+                <Inline spread="space-between" alignBlock="start" space="space.100" shouldWrap>
                   <Stack space="space.025">
                     <Text size="small" weight="semibold">{ROVO_AGENT.name} (Rovo)</Text>
                     <Text size="small" color="color.text.subtle">{agentStatus.detail}</Text>
@@ -952,7 +962,7 @@ const App = () => {
               <Stack space="space.150">
                 <CardTitle icon="page" title="Handover artifacts" />
                 {artifacts.map((item) => (
-                  <Inline key={item.key} spread="space-between" alignBlock="center" space="space.100">
+                  <Inline key={item.key} spread="space-between" alignBlock="center" space="space.100" shouldWrap>
                     <Inline space="space.075" alignBlock="center">
                       <Icon glyph={item.key === 'confluence' ? 'page' : 'document'} label="" size="small" />
                       {item.href ? (
@@ -969,7 +979,7 @@ const App = () => {
 
             <Box xcss={cardStyle}>
               <Stack space="space.150">
-                <Inline spread="space-between" alignBlock="center" space="space.100">
+                <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
                   <CardTitle icon="recent" title="Activity" />
                   {allActivity.length > 0 ? (
                     <Button appearance="link" onClick={() => openDialog('activity')}>
@@ -1060,7 +1070,7 @@ const App = () => {
                       const stepStatus = describeStepStatus(step.status);
 
                       return (
-                        <Inline key={step.id} spread="space-between" alignBlock="center" space="space.100">
+                        <Inline key={step.id} spread="space-between" alignBlock="center" space="space.100" shouldWrap>
                           <Text>{step.label}</Text>
                           <Lozenge appearance={stepStatus.appearance}>{stepStatus.label}</Lozenge>
                         </Inline>

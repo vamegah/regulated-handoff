@@ -231,8 +231,27 @@ test('answer rows end in a chevron icon button, not a Show or Hide text button',
   assert.match(row, /iconBefore=\{isOpen \? 'chevron-up' : 'chevron-down'\}/);
   assert.match(row, /<Tooltip content=/);
   assert.doesNotMatch(row, />\s*\{isOpen \? 'Hide' : 'Show'\}\s*</);
-  // The question sits under the title, so no fixed-width columns are left.
-  assert.doesNotMatch(source, /rowTitleStyle|rowQuestionStyle|rowStatusStyle/);
+  // The old fixed title and question columns are gone.
+  assert.doesNotMatch(source, /rowTitleStyle|rowQuestionStyle/);
+});
+
+test('the status in an answer row never narrows below its text, and the row wraps instead', () => {
+  const source = read('src/frontend/index.jsx');
+  const px = (name, property) => Number(new RegExp(name + " = xcss\\(\\{[^}]*" + property + ": '(\\d+)px'").exec(source)?.[1] ?? NaN);
+  // "Not started" with its mark and the chevron needs about 125px.
+  assert.ok(px('rowStatusStyle', 'minWidth') >= 130, 'the status box is wide enough for its text');
+  assert.equal(px('rowStatusStyle', 'width'), px('rowStatusStyle', 'minWidth'), 'the status box does not shrink');
+  const row = source.slice(source.indexOf('function SectionRow'), source.indexOf('// The activity events as a timeline'));
+  assert.match(row, /<Inline alignBlock="center" space="space\.150" shouldWrap>/);
+});
+
+test('every title-and-control row in the issue panel wraps when the panel is narrow', () => {
+  const source = read('src/frontend/index.jsx');
+  const rows = source.match(/<Inline[^>]*spread="space-between"[^>]*>/g) ?? [];
+  assert.ok(rows.length >= 8, 'the panel has title-and-control rows');
+  for (const row of rows) {
+    assert.match(row, /shouldWrap/, row);
+  }
 });
 
 test('the main column can shrink to a narrow panel before the side column wraps below it', () => {
