@@ -6,15 +6,17 @@ A Forge app that captures expert handover knowledge against Jira issues, support
 
 ## Judge quick start
 
-> Status: the steps below describe the intended judge path. The live acceptance pass on a dedicated site has not been completed yet, and the installation link is created at submission time. Update this section from the tested behavior before submitting.
+> Status: the steps below describe the intended judge path. The live acceptance pass on a dedicated site has not been completed yet. Update this section from the tested behavior before submitting.
 
-**Installation link:** _to be added after the production deployment and sharing setup_
+**Installation link:** [Install Regulated Handoff Context](https://developer.atlassian.com/console/install/74a109bc-6542-4346-a1c4-daf829a0de87?signature=AYABeKHncdYY0RXiKIhG32kI8qcAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB8xjoJ3OS1%2FL3xKhQiDJtMAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDOlNbfaTqs7fTn5UngIBEIA7FMhWL9NjeCuAwWX0RS79ozCIRe9Kh2uMl9CKO7d6EYZVHauwwuz7fHPzjItbIHJD2gVpwZH5szI3hN0AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgHSoFzRT2lXu8gksx1fGz4CAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMyCnwGEeyz2RVyfO9AgEQgDtf92k4SYPDFNeVKlzvr3qx6WuLR%2BPRlXpyqOsr8PnEr7jKLvPjmrrRX7HLrOFLo0KG0Znb%2F9vGshNFHwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAZYdX44icBuGCwtW%2Bb7%2FD9QAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAyPWi66TyD8QMdfp4UCARCAOznLikRzBe5jbnHBpNW2%2B8WZDQUfzfl2uiYOgarF9G4yoLOL%2Bf2VKFjaYrIrN4JaunQ5mDwz85zo7O8bAgAAAAAMAAAQAAAAAAAAAAAAAAAAAA3ItGfmEgvJsnkqugaa6BH%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADL8lhJbMXMIOboPrI%2F0vf24NFfrwk5JXAesHwxnjSqlwAHfemTHGN6Juqd1GSjzulfrOJtagxa0IKt%2F8YW%2Bv%2Fx5I5c%3D&product=jira&product=confluence)
+
+The link installs the production version on Jira and on Confluence. Install it on both, on the same site: the Confluence install is needed for the draft pages.
 
 **What you need:** a Jira Cloud site and a Confluence Cloud site (same Atlassian organization), site-admin rights to install the app, and Rovo enabled. No custom Jira workflow status is required.
 
 **Try it in about five minutes:**
 
-1. Install the app from the link. Approve the Jira, Confluence and storage permissions.
+1. Install the app from the link, for both Jira and Confluence on the same site. Approve the Jira, Confluence and storage permissions.
 2. In a Jira project, create an issue and add a label such as `iso-14971` (medical device risk), `iso-26262` (automotive functional safety), `iec-62304` or `iso-13485`. An issue type of Hazard or Bug also changes the wording. Without a label the app uses standard questions.
 3. Open the issue. In the **Expert Handover Context** panel, the app shows which interview profile applies. Select **Start handover interview**. Moving the issue into a status named `Handover` does the same thing automatically.
 4. Open Rovo, choose the **Expert Handover** agent, and answer its five questions. Confirm the summary when asked. The agent saves the record to the issue.
