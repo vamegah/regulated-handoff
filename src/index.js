@@ -1350,10 +1350,8 @@ export async function queryExpertContext(payload, context, dependencies = {}) {
         if (classificationError?.status === 404) {
           logger.warn('Issue not found or not visible to the user:', issueKey);
 
-          // The query itself succeeded; its answer is "no such issue". Return
-          // the same shape as a successful query: the external MCP endpoint
-          // dropped the connection on the earlier `success: false` result
-          // (seen live 2026-12-08 on CLSD-9999), while Rovo handled both.
+          // The query itself succeeded; its answer is "no such issue", so
+          // return the same shape as any successful query.
           return {
             success: true,
             issueNotFound: true,
