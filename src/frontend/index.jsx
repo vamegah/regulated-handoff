@@ -948,10 +948,12 @@ const App = () => {
                   onAction={() => openDialog('progress')}
                 />
                 {/* The donut and its count, with the section checklist
-                    beside it when there is room and below it when not.
-                    UI Kit's DonutChart draws its own total in the hole and
-                    its own legend; the "2/5 Completed" line sits under it. */}
-                <Inline space="space.200" alignBlock="center" shouldWrap>
+                    beside it. The chart is 110px wide so the checklist fits
+                    next to it in the side column; it wraps below only on a
+                    very narrow panel. UI Kit's DonutChart draws its own total
+                    in the hole and its own legend; the height leaves room for
+                    the legend so the ring is not cut off. */}
+                <Inline space="space.150" alignBlock="center" shouldWrap>
                   <Stack space="space.050" alignInline="center">
                     <DonutChart
                       data={progressChart.data}
@@ -959,10 +961,10 @@ const App = () => {
                       valueAccessor="count"
                       colorAccessor="label"
                       colorPalette={progressChart.palette}
-                      width={160}
-                      height={160}
-                      innerRadius={48}
-                      outerRadius={72}
+                      width={110}
+                      height={140}
+                      innerRadius={34}
+                      outerRadius={50}
                       hideMenu
                       showBorder={false}
                     />

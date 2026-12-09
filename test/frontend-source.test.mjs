@@ -193,12 +193,18 @@ test('the issue panel keeps the interview on the left and the status cards on th
   assert.equal(source.split('sectionStatuses.map(').length - 1, 3);
 });
 
-test('the progress card draws a 160px donut with the count under it and the checklist', () => {
+test('the progress card draws a donut small enough for the checklist beside it', () => {
   const source = read('src/frontend/index.jsx');
   const card = source.slice(source.indexOf('title="Handover progress"'), source.indexOf('title="Agent interactions"'));
   assert.match(card, /<DonutChart/);
-  assert.match(card, /width=\{160\}/);
-  assert.match(card, /height=\{160\}/);
+  const size = (name) => Number(new RegExp(name + '=\\{(\\d+)\\}').exec(card)?.[1] ?? NaN);
+  // The side column is about 300px inside its padding; the checklist needs
+  // about 160px and the gap 12px, so the chart must stay at or under 120px.
+  assert.ok(size('width') <= 120, 'the donut leaves room for the checklist');
+  // The outer ring must fit the chart's width and leave height for the legend.
+  assert.ok(size('outerRadius') * 2 <= size('width'), 'the ring fits the chart width');
+  assert.ok(size('height') > size('outerRadius') * 2, 'there is room for the legend under the ring');
+  assert.ok(size('innerRadius') < size('outerRadius'));
   assert.match(card, /colorPalette=\{progressChart\.palette\}/);
   assert.match(card, /\{progressChart\.summary\} Completed/);
   assert.match(card, /sectionStatuses\.map\(/);
