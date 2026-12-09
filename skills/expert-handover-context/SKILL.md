@@ -45,7 +45,7 @@ It returns:
 | `handover` | The record, when one exists (see below). |
 | `pendingCapture` | An interview request that has not been answered yet, or `null`. |
 | `captureRequired` | `true` when an interview was requested but no answers are saved. |
-| `interviewProfile` | When no record exists: the five tailored questions for the issue (for example ISO 14971 or ISO 26262 wording) and suggested regulation tags. |
+| `interviewProfile` | When no record exists: the five tailored questions for the issue (for example ISO 14971 or ISO 26262 wording) and suggested regulation tags. A person can also choose the profile on the issue; `interviewProfile.source` is then `manual`, and that choice replaces the label matching. |
 | `message` | A one-line summary. |
 
 The `handover` record contains:

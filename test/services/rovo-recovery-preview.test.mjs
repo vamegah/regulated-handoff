@@ -89,6 +89,7 @@ test('Rovo context query exposes a pending interview only when no handover exist
   assert.deepEqual(reads.map((read) => read.propertyKey), [
     HANDOVER_PROPERTY,
     CAPTURE_PROPERTY,
+    'regulated-handoff-context.profile.v1',
   ]);
 });
 

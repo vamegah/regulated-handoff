@@ -18,6 +18,7 @@ import {
 
 const RECORD_KEY = 'regulated-handoff-context.record.v1';
 const CAPTURE_KEY = 'regulated-handoff-context.capture.v1';
+const PROFILE_KEY = 'regulated-handoff-context.profile.v1';
 const rovoContext = { principal: { accountId: 'expert-1' } };
 const quietLogger = { error() {}, warn() {}, log() {} };
 
@@ -59,10 +60,11 @@ function stubForge(t, routes) {
   return { calls, errors };
 }
 
-test('the default reader fetches both properties and the issue fields as the user', async (t) => {
+test('the default reader fetches the properties, the issue fields and the profile choice as the user', async (t) => {
   const forge = stubForge(t, {
     [`/properties/${RECORD_KEY}`]: response({ status: 404 }),
     [`/properties/${CAPTURE_KEY}`]: response({ status: 404 }),
+    [`/properties/${PROFILE_KEY}`]: response({ status: 404 }),
     '?fields=issuetype,labels': response({
       body: { fields: { issuetype: { name: 'Hazard' }, labels: ['ISO', '14971'] } },
     }),
@@ -77,6 +79,7 @@ test('the default reader fetches both properties and the issue fields as the use
     `/rest/api/3/issue/CLSD-7/properties/${RECORD_KEY}`,
     `/rest/api/3/issue/CLSD-7/properties/${CAPTURE_KEY}`,
     '/rest/api/3/issue/CLSD-7?fields=issuetype,labels',
+    `/rest/api/3/issue/CLSD-7/properties/${PROFILE_KEY}`,
   ]);
   assert.ok(forge.calls.every((call) => call.product === 'jira'));
 });

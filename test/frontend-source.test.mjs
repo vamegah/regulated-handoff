@@ -13,9 +13,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND_FILES = ['src/frontend/index.jsx', 'src/frontend/governance.jsx'];
 
 // The UI Kit components from @forge/react that this project is allowed to use.
+// DonutChart is a UI Kit export (see the DonutChart page in the UI Kit docs and
+// @forge/react's own typings). It was added to the list for the progress card.
 const UI_KIT_COMPONENTS = new Set([
   'Badge', 'BarChart', 'Box', 'Button', 'ButtonGroup', 'Calendar', 'Checkbox', 'Code',
-  'CodeBlock', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
+  'CodeBlock', 'DatePicker', 'DonutChart', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
   'FormHeader', 'FormSection', 'Heading', 'HelperMessage', 'HorizontalBarChart',
   'HorizontalStackBarChart', 'Icon', 'Inline', 'Label', 'LineChart', 'LinkButton',
   'List', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter',
@@ -169,6 +171,97 @@ test('the issue panel takes its pending-request wording from the shared module',
   assert.match(source, /describePendingRequest\(pendingCapture\)/);
   // The old hard-coded sentence was wrong after the panel button was used.
   assert.doesNotMatch(source, /Jira detected that this issue entered the Handover\s+workflow/);
+});
+
+test('the issue panel keeps the interview on the left and the status cards on the right', () => {
+  const source = read('src/frontend/index.jsx');
+  const left = source.indexOf('<Box xcss={mainColumnStyle}>');
+  const right = source.indexOf('<Box xcss={sideColumnStyle}>');
+  assert.ok(left > 0 && right > left, 'the main column comes before the side column');
+
+  // The answers and their save button stay in the main column.
+  assert.ok(source.indexOf('Save handover draft') > left && source.indexOf('Save handover draft') < right);
+
+  // The four status cards sit in the side column, in the mockup's order.
+  const titles = ['Handover progress', 'Agent interactions', 'Handover artifacts', 'title="Activity"'];
+  const positions = titles.map((title) => source.indexOf(title, right));
+  assert.ok(positions.every((position) => position > right), 'every status card is in the side column');
+  assert.deepEqual([...positions].sort((a, b) => a - b), positions, 'the cards keep their order');
+
+  // The answer rows, the progress checklist and the details dialog use the
+  // same statuses.
+  assert.equal(source.split('sectionStatuses.map(').length - 1, 3);
+});
+
+test('the progress card draws a donut from the shared chart data', () => {
+  const source = read('src/frontend/index.jsx');
+  assert.match(source, /<DonutChart/);
+  assert.match(source, /describeProgressChart\(answeredCount, HANDOVER_FIELDS\.length\)/);
+  assert.match(source, /colorPalette=\{progressChart\.palette\}/);
+});
+
+test('the issue panel has dialogs for the profile, the progress details and all activity', () => {
+  const source = read('src/frontend/index.jsx');
+  for (const name of ['profile', 'progress', 'activity']) {
+    assert.match(source, new RegExp(`dialog === '${name}'`), name);
+    assert.match(source, new RegExp(`openDialog\\('${name}'\\)|openProfileDialog`), name);
+  }
+  assert.match(source, /Edit profile/);
+  assert.match(source, /View details/);
+  assert.match(source, /View all activity/);
+  // Every dialog is wrapped in ModalTransition and closes with onClose.
+  assert.equal(source.split('<ModalTransition>').length - 1, 3);
+  assert.equal(source.split('<Modal onClose={closeDialog}>').length - 1, 3);
+});
+
+test('editing the profile saves through the shared service and reads the radio value from the event', () => {
+  const source = read('src/frontend/index.jsx');
+  assert.match(source, /saveProfileChoice\(\{/);
+  assert.match(source, /listProfileChoices\(\)/);
+  const radio = source.slice(source.indexOf('<RadioGroup'), source.indexOf('</ModalBody>', source.indexOf('<RadioGroup')));
+  assert.match(radio, /readTextInputValue\(event\)/);
+  assert.equal(/\(value\)\s*=>\s*setProfileDraft/.test(radio), false);
+  // The profile is chosen, never typed, so the panel offers no free text for it.
+  assert.equal(/<Textfield|<TextArea[^>]*profile/i.test(radio), false);
+});
+
+test('answer rows end in a chevron icon button, not a Show or Hide text button', () => {
+  const source = read('src/frontend/index.jsx');
+  const row = source.slice(source.indexOf('function SectionRow'), source.indexOf('// The activity events as a timeline'));
+  assert.match(row, /iconBefore=\{isOpen \? 'chevron-up' : 'chevron-down'\}/);
+  assert.match(row, /<Tooltip content=/);
+  assert.doesNotMatch(row, />\s*\{isOpen \? 'Hide' : 'Show'\}\s*</);
+  // The old fixed title and question columns are gone.
+  assert.doesNotMatch(source, /rowTitleStyle|rowQuestionStyle/);
+});
+
+test('the status in an answer row never narrows below its text, and the row wraps instead', () => {
+  const source = read('src/frontend/index.jsx');
+  const px = (name, property) => Number(new RegExp(name + " = xcss\\(\\{[^}]*" + property + ": '(\\d+)px'").exec(source)?.[1] ?? NaN);
+  // "Not started" with its mark and the chevron needs about 125px.
+  assert.ok(px('rowStatusStyle', 'minWidth') >= 130, 'the status box is wide enough for its text');
+  assert.equal(px('rowStatusStyle', 'width'), px('rowStatusStyle', 'minWidth'), 'the status box does not shrink');
+  const row = source.slice(source.indexOf('function SectionRow'), source.indexOf('// The activity events as a timeline'));
+  assert.match(row, /<Inline alignBlock="center" space="space\.150" shouldWrap>/);
+});
+
+test('every title-and-control row in the issue panel wraps when the panel is narrow', () => {
+  const source = read('src/frontend/index.jsx');
+  const rows = source.match(/<Inline[^>]*spread="space-between"[^>]*>/g) ?? [];
+  assert.ok(rows.length >= 8, 'the panel has title-and-control rows');
+  for (const row of rows) {
+    assert.match(row, /shouldWrap/, row);
+  }
+});
+
+test('the main column can shrink to a narrow panel before the side column wraps below it', () => {
+  const source = read('src/frontend/index.jsx');
+  const main = /mainColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
+  const side = /sideColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
+  const px = (css, name) => Number(new RegExp(name + ": '(\\d+)px'").exec(css)?.[1] ?? NaN);
+  // Both columns together, with the 16px gap, must fit a 640px panel.
+  assert.ok(px(main, 'minWidth') + px(side, 'width') + 16 <= 640, 'the two columns fit 640px');
+  assert.match(main, /flexGrow: '1'/);
 });
 
 test('frontend files do not use client storage or dangerous HTML', () => {

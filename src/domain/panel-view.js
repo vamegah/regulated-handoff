@@ -80,6 +80,7 @@ export function describeAgentStatus(record, pendingCapture) {
         appearance: 'success',
         detail: 'An independent review is recorded.',
         time: formatTimestamp(record.lastReview?.reviewedAt),
+        at: record.lastReview?.reviewedAt ?? null,
       };
     }
 
@@ -89,6 +90,7 @@ export function describeAgentStatus(record, pendingCapture) {
         appearance: 'removed',
         detail: 'The reviewer asked for a revision.',
         time: formatTimestamp(record.lastReview?.reviewedAt),
+        at: record.lastReview?.reviewedAt ?? null,
       };
     }
 
@@ -97,6 +99,7 @@ export function describeAgentStatus(record, pendingCapture) {
       appearance: 'inprogress',
       detail: 'The expert record is saved. An independent reviewer is next.',
       time: formatTimestamp(record.lastRevisedAt || record.capturedAt),
+      at: record.lastRevisedAt || record.capturedAt || null,
     };
   }
 
@@ -106,6 +109,7 @@ export function describeAgentStatus(record, pendingCapture) {
       appearance: 'new',
       detail: 'A draft exists. The agent confirms it with the expert.',
       time: formatTimestamp(record.capturedAt),
+      at: record.capturedAt ?? null,
     };
   }
 
@@ -115,6 +119,7 @@ export function describeAgentStatus(record, pendingCapture) {
       appearance: 'moved',
       detail: 'Waiting for the expert to start the interview in Rovo.',
       time: formatTimestamp(pendingCapture.requestedAt),
+      at: pendingCapture.requestedAt ?? null,
     };
   }
 
@@ -123,6 +128,7 @@ export function describeAgentStatus(record, pendingCapture) {
     appearance: 'default',
     detail: 'No interview has been requested yet.',
     time: null,
+    at: null,
   };
 }
 
@@ -201,6 +207,33 @@ export function formatTimestamp(value) {
   }
 
   return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+}
+
+// "5 min ago" for recent times, so a reader sees how fresh a status is. Older
+// than 30 days falls back to the exact UTC time. `now` is a parameter so the
+// result can be tested.
+export function formatRelativeTime(value, now = Date.now()) {
+  const time = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+
+  if (Number.isNaN(time)) {
+    return 'Not available';
+  }
+
+  const seconds = Math.round((now - time) / 1000);
+
+  // A time slightly in the future (clock difference) reads as just now.
+  if (seconds < 60) return 'just now';
+
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} h ago`;
+
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+
+  return formatTimestamp(value);
 }
 
 // Describe a pending interview request according to how it was created.
@@ -291,6 +324,35 @@ export function describeHandoverStage(record, pendingCapture) {
   }
 
   return { status, steps };
+}
+
+// Data for the donut in the progress card: answered and not-answered
+// sections. A slice of zero is left out so the chart never draws an empty
+// arc. The colours are chart values (the UI Kit chart does not take tokens
+// in colorPalette); the governance page uses the same green.
+export function describeProgressChart(answered, total) {
+  const whole = Math.max(0, Math.trunc(total) || 0);
+  const done = Math.min(Math.max(0, Math.trunc(answered) || 0), whole);
+
+  return {
+    data: [
+      { label: 'Answered', count: done },
+      { label: 'Not answered', count: whole - done },
+    ].filter((slice) => slice.count > 0),
+    palette: [
+      { key: 'Answered', value: '#22A06B' },
+      { key: 'Not answered', value: '#DCDFE4' },
+    ],
+    summary: `${done}/${whole}`,
+  };
+}
+
+// Label and Lozenge appearance for a progress-tracker step, in the details
+// dialog.
+export function describeStepStatus(status) {
+  if (status === 'visited') return { label: 'Done', appearance: 'success' };
+  if (status === 'current') return { label: 'Current', appearance: 'inprogress' };
+  return { label: 'Not started', appearance: 'default' };
 }
 
 // Split stored text into paragraphs. UI Kit's Text does not keep line

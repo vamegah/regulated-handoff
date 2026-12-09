@@ -9,6 +9,9 @@ import {
   describeExpertRecord,
   describeHandoverStage,
   describePendingRequest,
+  describeProgressChart,
+  describeStepStatus,
+  formatRelativeTime,
   formatTimestamp,
   getSectionStatus,
   HANDOVER_FIELDS,
@@ -272,6 +275,36 @@ test('the agent status follows the record and the pending request', () => {
   assert.equal(describeAgentStatus(null, null).time, null);
 });
 
+test('the agent status carries the raw time of the event it reports', () => {
+  assert.equal(describeAgentStatus(null, { status: 'pending', requestedAt: '2026-12-06T02:43:00.000Z' }).at, '2026-12-06T02:43:00.000Z');
+  assert.equal(describeAgentStatus({ recordType: 'expert-handover-draft', capturedAt: '2026-12-06T03:00:00.000Z' }, null).at, '2026-12-06T03:00:00.000Z');
+  assert.equal(describeAgentStatus({ recordType: 'expert-handover', lastRevisedAt: '2026-12-07T01:00:00.000Z', capturedAt: '2026-12-05T01:00:00.000Z' }, null).at, '2026-12-07T01:00:00.000Z');
+  assert.equal(describeAgentStatus({ recordType: 'expert-handover', reviewStatus: 'reviewed', lastReview: { reviewedAt: '2026-12-08T00:00:00.000Z' } }, null).at, '2026-12-08T00:00:00.000Z');
+  assert.equal(describeAgentStatus(null, null).at, null);
+});
+
+test('relative times read as minutes, hours and days, and fall back to UTC after 30 days', () => {
+  const now = Date.parse('2026-12-08T12:00:00.000Z');
+  const ago = (ms) => new Date(now - ms).toISOString();
+  const minute = 60 * 1000;
+  assert.equal(formatRelativeTime(ago(10 * 1000), now), 'just now');
+  assert.equal(formatRelativeTime(ago(2 * minute), now), '2 min ago');
+  assert.equal(formatRelativeTime(ago(59 * minute), now), '59 min ago');
+  assert.equal(formatRelativeTime(ago(60 * minute), now), '1 h ago');
+  assert.equal(formatRelativeTime(ago(23 * 60 * minute), now), '23 h ago');
+  assert.equal(formatRelativeTime(ago(24 * 60 * minute), now), '1 day ago');
+  assert.equal(formatRelativeTime(ago(5 * 24 * 60 * minute), now), '5 days ago');
+  assert.equal(formatRelativeTime('2026-10-01T04:01:33.409Z', now), '2026-10-01 04:01 UTC');
+});
+
+test('a time in the future or a missing time is handled, not shown as junk', () => {
+  const now = Date.parse('2026-12-08T12:00:00.000Z');
+  assert.equal(formatRelativeTime('2026-12-08T12:00:30.000Z', now), 'just now');
+  for (const value of [undefined, null, '', 'not a date', 42]) {
+    assert.equal(formatRelativeTime(value, now), 'Not available', String(value));
+  }
+});
+
 test('artifacts report the Confluence draft and the record without inventing links', () => {
   const [confluence, record] = describeArtifacts({
     recordType: 'expert-handover',
@@ -332,4 +365,27 @@ test('the panel links a draft saved with a link relative to /wiki', () => {
   });
 
   assert.equal(confluence.href, '/wiki/pages/resumedraft.action?draftId=5570562&draftShareId=e4620529');
+});
+
+test('the progress donut shows answered and unanswered sections and drops empty slices', () => {
+  assert.deepEqual(describeProgressChart(2, 5).data, [
+    { label: 'Answered', count: 2 },
+    { label: 'Not answered', count: 3 },
+  ]);
+  assert.equal(describeProgressChart(2, 5).summary, '2/5');
+  assert.deepEqual(describeProgressChart(0, 5).data, [{ label: 'Not answered', count: 5 }]);
+  assert.deepEqual(describeProgressChart(5, 5).data, [{ label: 'Answered', count: 5 }]);
+  // Out-of-range counts are clamped, not drawn.
+  assert.deepEqual(describeProgressChart(9, 5).data, [{ label: 'Answered', count: 5 }]);
+  assert.deepEqual(describeProgressChart(-1, 5).data, [{ label: 'Not answered', count: 5 }]);
+  // Every slice has a colour.
+  const palette = describeProgressChart(2, 5).palette.map((entry) => entry.key);
+  for (const slice of describeProgressChart(2, 5).data) assert.ok(palette.includes(slice.label));
+});
+
+test('progress steps read as done, current or not started with valid tag appearances', () => {
+  assert.deepEqual(describeStepStatus('visited'), { label: 'Done', appearance: 'success' });
+  assert.deepEqual(describeStepStatus('current'), { label: 'Current', appearance: 'inprogress' });
+  assert.deepEqual(describeStepStatus('unvisited'), { label: 'Not started', appearance: 'default' });
+  assert.deepEqual(describeStepStatus(undefined), { label: 'Not started', appearance: 'default' });
 });
