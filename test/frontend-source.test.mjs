@@ -198,10 +198,10 @@ test('the progress card draws a thin donut with a wide hole, the count under it 
   const card = source.slice(source.indexOf('title="Handover progress"'), source.indexOf('title="Agent interactions"'));
   assert.match(card, /<DonutChart/);
   const size = (name) => Number(new RegExp(name + '=\\{(\\d+)\\}').exec(card)?.[1] ?? NaN);
-  // The chart's own hole text ("5 Total value") needs about 90px; it was cut
-  // off in a 96px hole only because the ring was thick and the chart small,
-  // and it fitted in full in a 124px hole. Keep the hole at least 104px.
-  assert.ok(size('innerRadius') * 2 >= 104, 'the hole is wide enough for the chart text');
+  // The chart's own hole text ("5 Total value") was seen in full in a 124px
+  // hole and cut off in a 108px one (and in a 96px one), so the hole stays at
+  // least 124px.
+  assert.ok(size('innerRadius') * 2 >= 124, 'the hole is wide enough for the chart text');
   assert.ok(size('outerRadius') > size('innerRadius'));
   // The chart keeps a margin of its own: a 148px ring in a 150px chart was
   // clipped at the top and left. Leave at least 20px.
@@ -215,7 +215,7 @@ test('the progress card draws a thin donut with a wide hole, the count under it 
   // 170px checklist.
   const side = /sideColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
   const sideMin = Number(/minWidth: '(\d+)px'/.exec(side)?.[1] ?? NaN);
-  assert.ok(sideMin - 32 >= size('width') + 12 + 160, 'the progress card fits the donut and the checklist side by side');
+  assert.ok(sideMin - 32 >= size('width') + 12 + 175, 'the progress card fits the donut and the checklist side by side');
   assert.match(card, /colorPalette=\{progressChart\.palette\}/);
   assert.match(card, /\{progressChart\.summary\} Completed/);
   assert.match(card, /sectionStatuses\.map\(/);

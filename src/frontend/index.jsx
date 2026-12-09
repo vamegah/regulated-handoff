@@ -75,9 +75,9 @@ const cardStyle = xcss({
 // Two-column desktop layout matching the enterprise reference: a wide
 // interview workspace and a compact governance sidebar. The sidebar stays
 // visually distinct while the main column receives the remaining width.
-// The sidebar is 35% with a 360px minimum so the progress card has at
-// least 328px inside its 16px padding: the 150px donut, a 12px gap and the
-// checklist (about 160px) fit side by side.
+// The sidebar is 35% with a 380px minimum so the progress card has at
+// least 348px inside its 16px padding: the 160px donut, a 12px gap and the
+// checklist (about 175px) fit side by side.
 // overflowX hidden keeps anything wider than the column from running into
 // the side column, as UI Kit's ProgressTracker line once did.
 const mainColumnStyle = xcss({ width: '63%', minWidth: '0px', flexGrow: '1', overflowX: 'hidden' });
@@ -105,7 +105,7 @@ const stepDotStyles = {
   current: xcss({ ...stepDotBase, borderColor: 'color.border.brand', backgroundColor: 'elevation.surface' }),
   unvisited: xcss({ ...stepDotBase, borderColor: 'color.border', backgroundColor: 'elevation.surface' }),
 };
-const sideColumnStyle = xcss({ width: '35%', minWidth: '360px' });
+const sideColumnStyle = xcss({ width: '35%', minWidth: '380px' });
 
 // The vertical line between two dots in the activity list. It grows to fill
 // the height of its row, so it meets the next dot.
@@ -1023,10 +1023,11 @@ const App = () => {
                     under it, and the section checklist beside it. UI Kit's
                     DonutChart prints its own text in the hole (the total and
                     "Total value") at a fixed size, and no prop changes or
-                    hides it. A thin ring leaves a 108px hole, wide enough for
-                    that text (it needs about 90px). The ring is 128px across in
-                    a 150px chart: at 148px the chart's own margin clipped its
-                    top and left edges. The checklist drops below only when the card is too
+                    hides it. Seen live: the text fits a 124px hole and is cut
+                    off in a 108px one, and a 148px ring in a 150px chart was
+                    clipped at its top and left by the chart's own margin. So
+                    the hole is 124px, the ring 140px across and the chart
+                    160px wide, leaving 10px on each side. The checklist drops below only when the card is too
                     narrow for both. The chart is taller than wide to leave
                     room for its legend. */}
                 <Inline space="space.150" alignBlock="center" shouldWrap>
@@ -1037,10 +1038,10 @@ const App = () => {
                       valueAccessor="count"
                       colorAccessor="label"
                       colorPalette={progressChart.palette}
-                      width={150}
+                      width={160}
                       height={180}
-                      innerRadius={54}
-                      outerRadius={64}
+                      innerRadius={62}
+                      outerRadius={70}
                       hideMenu
                       showBorder={false}
                     />
