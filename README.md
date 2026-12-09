@@ -36,6 +36,7 @@ The app's `rovo:mcp` module exposes one read-only tool, `query-expert-context`, 
 
 - **Endpoint:** `https://mcp.atlassian.com/forge/74a109bc-6542-4346-a1c4-daf829a0de87`
 - **Before it works:** an organization admin must turn the tool on in Atlassian Administration (**Apps → Sites → your site → Connected apps → Regulated Handoff Context → View app details → Tools selection**). External MCP access is an Atlassian Preview feature and is off by default.
+- **If calls fail with "terminated" or "Connection closed":** antivirus that scans encrypted traffic (for example Norton Web/Mail Shield) can break the MCP responses. Exclude Atlassian or your MCP client from that scanning. Kiro and other clients that cannot connect directly can use `npx -y mcp-remote <endpoint>` as a local bridge.
 - **Skill for third-party agents:** [`skills/expert-handover-context/SKILL.md`](skills/expert-handover-context/SKILL.md) tells an agent how to set up the server, call the tool, present the five sections, and keep expert statements separate from verified evidence. Copy the folder into your agent's skills directory. It is MIT licensed with the rest of the repository.
 
 ## Implemented capabilities

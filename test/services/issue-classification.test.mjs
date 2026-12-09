@@ -135,8 +135,7 @@ test('context query reports a missing or hidden issue instead of default questio
     }
   );
 
-  // success stays true: the external MCP endpoint dropped the connection
-  // on a `success: false` result for a missing issue (seen live on CLSD-9999).
+  // The query succeeded; its answer is that the issue does not exist.
   assert.equal(result.success, true);
   assert.equal(result.issueNotFound, true);
   assert.equal(result.issueKey, 'CLSD-999');

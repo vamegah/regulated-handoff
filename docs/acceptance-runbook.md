@@ -16,7 +16,7 @@ Complete this before testing:
 | Workflow status name and transition | `Not configured; requires an isolated acceptance project/workflow with a Handover status` |
 | Confluence destination space ID | `<numeric space ID>` |
 | Rovo agent visible to test users | `Not verified; no interactive site session in this execution environment` |
-| MCP query tool visible to test users | `Not verified; no interactive site session in this execution environment` |
+| MCP query tool visible to test users | Verified 2026-12-08 for the owner account: Kiro (through `mcp-remote`) listed `query-expert-context` after the org admin enabled Tools. |
 | Forge lint | `2026-12-04: no issues; earlier development deployment acknowledged MAJOR_VERSION_RULE` |
 | Jira and Confluence installation versions | `Both up to date on development version 3; scope-upgrade approval record not separately captured` |
 | Installed scopes reviewed by site admin | `<record the administrator and approval record>` |
@@ -57,7 +57,7 @@ For a true two-product partial-write failure, rely on the existing injected-adap
 | A1 | Blocked | No project key | Jira preflight: no existing project has `Handover`; interactive transition setup unavailable | Configure isolated project/workflow with a `Handover` status and an interactive Jira session. |
 | A2 | Blocked | No issue key | No interactive Rovo session or separate expert test identity | Requires Rovo UI access and the expert identity. |
 | A3 | Blocked | No issue key | No interactive Jira issue-panel session | Requires the acceptance issue and interactive Jira session. |
-| A4 | Blocked | No issue key | Rovo agent and MCP tool visibility not verified | Requires interactive access as expert and incoming user. |
+| A4 | Passed for the owner account (MCP) | 3.17.0, CLSD-6, CLSD-7, CLSD-9999 | 2026-12-08, Kiro through `mcp-remote`: CLSD-6 returned the reviewed record; CLSD-7 returned no record, the pending capture request and the ISO 14971 questions; CLSD-9999 returned "not found or not visible". `forge logs` shows each call. | Repeat as an incoming user without project-admin rights. |
 | A5 | Partial | CLSD-6, page 5570562 | 2026-12-08: draft created through the app and linked at 19:01 UTC, status draft. The panel did not link to it (fixed). The requested ISO 14971 tag was dropped by the agent. Repeating the publish was not tried. | Retest the link and a second publish after the fix. |
 | A6 | Passed (owner-reported) | CLSD-6 | 2026-12-08, reviewer with project-admin role: the expert's own review was refused (R1); the reviewer requested changes (R2) and later accepted (R4, version 5, evidence unverified). No review success log existed yet. | Repeat with the unauthorized identity. |
 | A7 | Passed | CLSD-6 | 2026-12-08 18:31 UTC: revision saved as version 4 (`forge logs`), back to pending review, then re-reviewed (R4). A stale-version retry was not tried. | Try a stale version. |
