@@ -315,6 +315,14 @@ test('the two columns stay side by side and their minimum widths fit a 640px pan
   assert.match(main, /flexGrow: '1'/);
 });
 
+test('nothing in the main column can run into the side column', () => {
+  const source = read('src/frontend/index.jsx');
+  // The step tracker's line once ran past the main column into the donut.
+  assert.match(source, /mainColumnStyle = xcss\(\{[^}]*overflowX: 'hidden'/);
+  assert.match(source, /<Box xcss=\{trackerStyle\}>\s*<ProgressTracker/);
+  assert.match(source, /trackerStyle = xcss\(\{[^}]*maxWidth: '100%'/);
+});
+
 test('frontend files do not use client storage or dangerous HTML', () => {
   for (const file of FRONTEND_FILES) {
     const source = read(file);

@@ -79,7 +79,11 @@ const cardStyle = xcss({
 // The sidebar is 35% with a 360px minimum so the progress card has at
 // least 328px inside its 16px padding: the 150px donut, a 12px gap and the
 // checklist (about 160px) fit side by side.
-const mainColumnStyle = xcss({ width: '63%', minWidth: '0px', flexGrow: '1' });
+// overflowX hidden: UI Kit's ProgressTracker draws its line a little wider
+// than its box, and without the clip it ran into the progress card's donut.
+const mainColumnStyle = xcss({ width: '63%', minWidth: '0px', flexGrow: '1', overflowX: 'hidden' });
+// The step tracker fills the main column's width and no more.
+const trackerStyle = xcss({ width: '100%', maxWidth: '100%', overflowX: 'hidden' });
 const sideColumnStyle = xcss({ width: '35%', minWidth: '360px' });
 
 // The vertical line between two dots in the activity list. It grows to fill
@@ -696,11 +700,13 @@ const App = () => {
 
             {/* Where the handover is: interview, captured, Confluence draft, review */}
             {stage.steps.length > 0 ? (
-              <ProgressTracker
-                label="Handover progress"
-                items={stage.steps}
-                spacing="cosy"
-              />
+              <Box xcss={trackerStyle}>
+                <ProgressTracker
+                  label="Handover progress"
+                  items={stage.steps}
+                  spacing="cosy"
+                />
+              </Box>
             ) : null}
 
             {/* The one call to action while an interview is waiting */}
