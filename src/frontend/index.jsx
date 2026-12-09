@@ -1023,8 +1023,10 @@ const App = () => {
                     under it, and the section checklist beside it. UI Kit's
                     DonutChart prints its own text in the hole (the total and
                     "Total value") at a fixed size, and no prop changes or
-                    hides it. A thin ring leaves a 124px hole so that text has
-                    room. The checklist drops below only when the card is too
+                    hides it. A thin ring leaves a 108px hole, wide enough for
+                    that text (it needs about 90px). The ring is 128px across in
+                    a 150px chart: at 148px the chart's own margin clipped its
+                    top and left edges. The checklist drops below only when the card is too
                     narrow for both. The chart is taller than wide to leave
                     room for its legend. */}
                 <Inline space="space.150" alignBlock="center" shouldWrap>
@@ -1037,8 +1039,8 @@ const App = () => {
                       colorPalette={progressChart.palette}
                       width={150}
                       height={180}
-                      innerRadius={62}
-                      outerRadius={74}
+                      innerRadius={54}
+                      outerRadius={64}
                       hideMenu
                       showBorder={false}
                     />

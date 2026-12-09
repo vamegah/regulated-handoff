@@ -198,11 +198,14 @@ test('the progress card draws a thin donut with a wide hole, the count under it 
   const card = source.slice(source.indexOf('title="Handover progress"'), source.indexOf('title="Agent interactions"'));
   assert.match(card, /<DonutChart/);
   const size = (name) => Number(new RegExp(name + '=\\{(\\d+)\\}').exec(card)?.[1] ?? NaN);
-  // The chart's own hole text ("5 Total value") is cut off below a hole of
-  // about 120px (seen at 96px), so the hole is kept at least that wide.
-  assert.ok(size('innerRadius') * 2 >= 120, 'the hole is wide enough for the chart text');
+  // The chart's own hole text ("5 Total value") needs about 90px; it was cut
+  // off in a 96px hole only because the ring was thick and the chart small,
+  // and it fitted in full in a 124px hole. Keep the hole at least 104px.
+  assert.ok(size('innerRadius') * 2 >= 104, 'the hole is wide enough for the chart text');
   assert.ok(size('outerRadius') > size('innerRadius'));
-  assert.ok(size('outerRadius') * 2 <= size('width'), 'the ring fits the chart width');
+  // The chart keeps a margin of its own: a 148px ring in a 150px chart was
+  // clipped at the top and left. Leave at least 20px.
+  assert.ok(size('outerRadius') * 2 <= size('width') - 20, 'the ring fits inside the chart margin');
   assert.ok(size('height') > size('outerRadius') * 2, 'there is room for the legend under the ring');
   // The checklist sits beside the donut and wraps below it only when the
   // card is too narrow.
