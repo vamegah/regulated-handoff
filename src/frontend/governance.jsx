@@ -57,9 +57,11 @@ import { searchProjectIssues } from '../services/project-issue-search.js';
 // ------------------------------------------------------------------
 
 const card = {
-    backgroundColor: 'elevation.surface.raised',
-    boxShadow: 'elevation.shadow.raised',
-    borderRadius: 'radius.medium',
+    backgroundColor: 'elevation.surface',
+    borderColor: 'color.border',
+    borderStyle: 'solid',
+    borderWidth: 'border.width',
+    borderRadius: 'radius.large',
     padding: 'space.200',
 };
 
@@ -68,14 +70,14 @@ const narrowCardStyle = xcss({ ...card, width: '35%', minWidth: '300px' });
 const fullCardStyle = xcss({ ...card, width: '100%' });
 
 const metric = {
-    backgroundColor: 'elevation.surface',
+    backgroundColor: 'elevation.surface.raised',
     borderColor: 'color.border',
     borderStyle: 'solid',
     borderWidth: 'border.width',
     borderRadius: 'radius.medium',
-    padding: 'space.150',
-    width: '23%',
-    minWidth: '150px',
+    padding: 'space.200',
+    width: '13%',
+    minWidth: '160px',
 };
 
 const metricStyle = xcss(metric);
@@ -88,7 +90,7 @@ const metricHighlightStyle = xcss({
 const metricIconStyle = xcss({
     backgroundColor: 'color.background.accent.blue.subtlest',
     borderRadius: 'radius.medium',
-    padding: 'space.075',
+    padding: 'space.100',
 });
 
 // Plain object: it is combined with a colour token per dot.
@@ -102,12 +104,12 @@ const chartColumnStyle = xcss({ width: '52%', minWidth: '180px' });
 const legendColumnStyle = xcss({ width: '42%', minWidth: '160px' });
 
 const eventCardStyle = xcss({
-    backgroundColor: 'elevation.surface',
+    backgroundColor: 'elevation.surface.raised',
     borderColor: 'color.border',
     borderStyle: 'solid',
     borderWidth: 'border.width',
     borderRadius: 'radius.medium',
-    padding: 'space.150',
+    padding: 'space.200',
 });
 
 // ------------------------------------------------------------------
@@ -131,20 +133,22 @@ function CardHeader({ icon, title, children }) {
 function MetricCard({ icon, label, value, highlight = false }) {
     return (
         <Box xcss={highlight ? metricHighlightStyle : metricStyle}>
-            <Inline space="space.150" alignBlock="start">
-                <Box xcss={metricIconStyle}>
-                    <Icon
-                        glyph={icon}
-                        label={label}
-                        size="small"
-                        color={highlight ? 'color.icon.warning' : 'color.icon.brand'}
-                    />
-                </Box>
-                <Stack space="space.050">
-                    <Text size="small" color="color.text.subtle">{label}</Text>
-                    <Heading size="large">{String(value)}</Heading>
-                </Stack>
-            </Inline>
+            <Stack space="space.100">
+                <Inline spread="space-between" alignBlock="center">
+                    <Text size="small" color="color.text.subtle" weight="medium">
+                        {label}
+                    </Text>
+                    <Box xcss={metricIconStyle}>
+                        <Icon
+                            glyph={icon}
+                            label=""
+                            size="small"
+                            color={highlight ? 'color.icon.warning' : 'color.icon.brand'}
+                        />
+                    </Box>
+                </Inline>
+                <Heading size="xlarge">{String(value)}</Heading>
+            </Stack>
         </Box>
     );
 }
@@ -564,30 +568,21 @@ const App = () => {
     return (
         <Stack space="space.300">
             {/* Header: title, project, purpose, last refresh and the refresh button */}
-            <Inline spread="space-between" alignBlock="start" space="space.200" shouldWrap>
+            <Inline spread="space-between" alignBlock="center" space="space.200" shouldWrap>
                 <Stack space="space.100">
-                    {/* Jira shows the page title above this, from the manifest. */}
+                    <Heading size="xlarge">Handover Governance</Heading>
                     <Inline space="space.100" alignBlock="center">
-                        <Lozenge>Project: {projectKey}</Lozenge>
+                        <Lozenge appearance="new">Project: {projectKey}</Lozenge>
                         <Tooltip content="Lifecycle and operational monitoring for this project. Read-only.">
                             <Icon glyph="info" label="About this page" size="small" />
                         </Tooltip>
                     </Inline>
                     <Text color="color.text.subtle">
-                        Read-only lifecycle and operational monitoring. No
-                        handover records are changed by this dashboard.
+                        Read-only lifecycle and operational monitoring. No handover records are changed by this dashboard.
                     </Text>
                 </Stack>
 
-                <Inline space="space.150" alignBlock="center">
-                    {lastRefreshed && (
-                        <Inline space="space.050" alignBlock="center">
-                            <Icon glyph="refresh" label="" size="small" color="color.icon.subtle" />
-                            <Text size="small" color="color.text.subtle">
-                                Last refreshed: {formatShortTimestamp(lastRefreshed)}
-                            </Text>
-                        </Inline>
-                    )}
+                <Stack space="space.075" alignInline="end">
                     <Button
                         appearance="primary"
                         iconBefore="refresh"
@@ -596,7 +591,12 @@ const App = () => {
                     >
                         {loading ? 'Refreshing…' : 'Refresh dashboard'}
                     </Button>
-                </Inline>
+                    {lastRefreshed && (
+                        <Text size="small" color="color.text.subtle">
+                            Last refreshed: {formatShortTimestamp(lastRefreshed)}
+                        </Text>
+                    )}
+                </Stack>
             </Inline>
 
             {loading && !dashboard && (
@@ -627,7 +627,7 @@ const App = () => {
                     {/* ---------------- Overview ---------------- */}
                     <TabPanel>
                         <Box paddingBlockStart="space.200">
-                            <Stack space="space.200">
+                            <Stack space="space.250">
                                 {!scanComplete && (
                                     <SectionMessage appearance="warning">
                                         <Text>
@@ -636,38 +636,38 @@ const App = () => {
                                     </SectionMessage>
                                 )}
 
+                                {/* Primary KPI strip */}
+                                <Stack space="space.150">
+                                    <Inline spread="space-between" alignBlock="center">
+                                        <Stack space="space.025">
+                                            <Heading size="medium">Lifecycle overview</Heading>
+                                            <Text size="small" color="color.text.subtle">
+                                                Current handover health across the {projectKey} project.
+                                            </Text>
+                                        </Stack>
+                                        <Lozenge appearance="inprogress">
+                                            {metrics.issuesScanned} issues scanned
+                                        </Lozenge>
+                                    </Inline>
+                                    <Inline space="space.150" alignBlock="stretch" shouldWrap>
+                                        <MetricCard icon="issues" label="Issues scanned" value={metrics.issuesScanned} />
+                                        <MetricCard icon="document" label="Handover records" value={metrics.handoverRecords} />
+                                        <MetricCard icon="recent" label="Pending captures" value={metrics.pendingCaptures} highlight={metrics.pendingCaptures > 0} />
+                                        <MetricCard icon="people" label="Awaiting independent review" value={metrics.awaitingReview} highlight={metrics.awaitingReview > 0} />
+                                        <MetricCard icon="refresh" label="Changes requested" value={metrics.changesRequested} highlight={metrics.changesRequested > 0} />
+                                        <MetricCard icon="documents" label="Revisions awaiting re-review" value={metrics.revisionsAwaitingReview} highlight={metrics.revisionsAwaitingReview > 0} />
+                                        <MetricCard icon="upload" label="Confluence sync pending" value={metrics.synchronizationPending} highlight={metrics.synchronizationPending > 0} />
+                                        <MetricCard icon="check-circle" label="Synchronized records" value={metrics.synchronized} />
+                                        <MetricCard icon="calendar" label="Overdue handovers" value={metrics.overdue} highlight={metrics.overdue > 0} />
+                                        <MetricCard icon="lightbulb" label="Outstanding knowledge" value={metrics.knowledgeGaps} highlight={metrics.knowledgeGaps > 0} />
+                                    </Inline>
+                                </Stack>
+
+                                {/* Analytics and governance checks */}
                                 <Inline space="space.200" alignBlock="stretch" shouldWrap>
                                     <Box xcss={wideCardStyle}>
-                                        <Stack space="space.200">
-                                            <CardHeader icon="dashboard" title="Lifecycle overview" />
-                                            <Inline space="space.150" shouldWrap>
-                                                <MetricCard icon="issues" label="Issues scanned" value={metrics.issuesScanned} />
-                                                <MetricCard icon="document" label="Handover records" value={metrics.handoverRecords} />
-                                                <MetricCard icon="recent" label="Pending captures" value={metrics.pendingCaptures} />
-                                                <MetricCard icon="people" label="Awaiting independent review" value={metrics.awaitingReview} />
-                                                <MetricCard icon="refresh" label="Changes requested" value={metrics.changesRequested} />
-                                                <MetricCard icon="documents" label="Revisions awaiting re-review" value={metrics.revisionsAwaitingReview} />
-                                                <MetricCard icon="upload" label="Confluence sync pending" value={metrics.synchronizationPending} />
-                                                <MetricCard
-                                                    icon="lightbulb"
-                                                    label="Records with outstanding knowledge"
-                                                    value={metrics.knowledgeGaps}
-                                                    highlight={metrics.knowledgeGaps > 0}
-                                                />
-                                                <MetricCard icon="check-circle" label="Synchronized records" value={metrics.synchronized} />
-                                                <MetricCard
-                                                    icon="calendar"
-                                                    label="Overdue handovers"
-                                                    value={metrics.overdue}
-                                                    highlight={metrics.overdue > 0}
-                                                />
-                                            </Inline>
-                                        </Stack>
-                                    </Box>
-
-                                    <Box xcss={narrowCardStyle}>
-                                        <Stack space="space.200">
-                                            <CardHeader icon="graph-line" title="Handover status">
+                                        <Stack space="space.150">
+                                            <CardHeader icon="graph-line" title="Handover status distribution">
                                                 <Text size="small" color="color.text.subtle">
                                                     {metrics.issuesScanned} issues
                                                 </Text>
@@ -690,7 +690,7 @@ const App = () => {
                                                     )}
                                                 </Box>
                                                 <Box xcss={legendColumnStyle}>
-                                                    <Stack space="space.100">
+                                                    <Stack space="space.150">
                                                         {overview.distribution.map((group) => (
                                                             <LegendRow key={group.key} group={group} />
                                                         ))}
@@ -699,35 +699,12 @@ const App = () => {
                                             </Inline>
                                         </Stack>
                                     </Box>
-                                </Inline>
-
-                                <Inline space="space.200" alignBlock="stretch" shouldWrap>
-                                    <Box xcss={wideCardStyle}>
-                                        <Stack space="space.150">
-                                            <CardHeader icon="graph-line" title="Lifecycle trend (last 14 days)" />
-                                            <LineChart
-                                                data={overview.trend}
-                                                xAccessor={0}
-                                                yAccessor={1}
-                                                colorAccessor={2}
-                                                colorPalette={TREND_SERIES.map((series) => ({ key: series.key, value: series.color }))}
-                                                height={240}
-                                                hideMenu
-                                                showBorder={false}
-                                            />
-                                            <Text size="small" color="color.text.subtlest">
-                                                Handover records: how many existed by the end of each
-                                                day. Lifecycle events: audit entries written that day.
-                                                Both come from timestamps on the records, in UTC.
-                                            </Text>
-                                        </Stack>
-                                    </Box>
 
                                     <Box xcss={narrowCardStyle}>
                                         <Stack space="space.150">
-                                            <CardHeader icon="shield" title="Compliance and governance">
-                                                <Tooltip content="Facts this page can check. They are not a compliance or approval decision.">
-                                                    <Icon glyph="info" label="About these checks" size="small" />
+                                            <CardHeader icon="shield" title="Governance checks">
+                                                <Tooltip content="Operational checks only. These are not a compliance or approval decision.">
+                                                    <Icon glyph="info" label="About governance checks" size="small" />
                                                 </Tooltip>
                                             </CardHeader>
                                             {overview.checks.map((check) => (
@@ -740,58 +717,88 @@ const App = () => {
                                                     <Text size="small">{check.label}</Text>
                                                 </Inline>
                                             ))}
+                                            <Text size="small" color="color.text.subtlest">
+                                                Checks reflect available Jira and operational data.
+                                            </Text>
                                         </Stack>
                                     </Box>
                                 </Inline>
 
-                                <Inline space="space.200" alignBlock="stretch" shouldWrap>
-                                    <Box xcss={wideCardStyle}>
-                                        <Stack space="space.150">
-                                            <CardHeader
-                                                icon="warning"
-                                                title={`Items requiring attention (${dashboard.attentionItems.length})`}
-                                            />
-                                            {dashboard.attentionItems.length === 0 ? (
-                                                <Inline space="space.100" alignBlock="center">
-                                                    <Icon glyph="check-circle" label="" color="color.icon.success" />
-                                                    <Text color="color.text.subtle">
-                                                        No handover items currently meet the attention criteria.
-                                                    </Text>
-                                                </Inline>
-                                            ) : (
-                                                <DynamicTable
-                                                    head={ATTENTION_HEAD}
-                                                    rows={overview.attentionRows}
-                                                    rowsPerPage={10}
-                                                    label="Items requiring attention"
-                                                />
+                                <Box xcss={fullCardStyle}>
+                                    <Stack space="space.150">
+                                        <CardHeader icon="graph-line" title="Lifecycle activity">
+                                            <Text size="small" color="color.text.subtle">
+                                                Last 14 days
+                                            </Text>
+                                        </CardHeader>
+                                        <LineChart
+                                            data={overview.trend}
+                                            xAccessor={0}
+                                            yAccessor={1}
+                                            colorAccessor={2}
+                                            colorPalette={TREND_SERIES.map((series) => ({ key: series.key, value: series.color }))}
+                                            height={220}
+                                            hideMenu
+                                            showBorder={false}
+                                        />
+                                        <Text size="small" color="color.text.subtlest">
+                                            Handover records show how many existed by the end of each day.
+                                            Lifecycle events show audit entries written that day. Both use
+                                            timestamps recorded in UTC.
+                                        </Text>
+                                    </Stack>
+                                </Box>
+
+                                {/* Work queue */}
+                                <Box xcss={fullCardStyle}>
+                                    <Stack space="space.150">
+                                        <CardHeader icon="warning" title={`Items requiring attention (${dashboard.attentionItems.length})`}>
+                                            {dashboard.attentionItems.length > 0 && (
+                                                <Lozenge appearance="moved">
+                                                    {dashboard.attentionItems.length} need attention
+                                                </Lozenge>
                                             )}
-                                        </Stack>
-                                    </Box>
+                                        </CardHeader>
+                                        {dashboard.attentionItems.length === 0 ? (
+                                            <Inline space="space.100" alignBlock="center">
+                                                <Icon glyph="check-circle" label="" color="color.icon.success" />
+                                                <Text color="color.text.subtle">
+                                                    No handover items currently meet the attention criteria.
+                                                </Text>
+                                            </Inline>
+                                        ) : (
+                                            <DynamicTable
+                                                head={ATTENTION_HEAD}
+                                                rows={overview.attentionRows}
+                                                rowsPerPage={10}
+                                                label="Items requiring attention"
+                                            />
+                                        )}
+                                    </Stack>
+                                </Box>
 
-                                    <Box xcss={narrowCardStyle}>
-                                        <Stack space="space.150">
-                                            <CardHeader icon="recent" title="Recent lifecycle events">
-                                                <Button
-                                                    appearance="subtle"
-                                                    iconAfter="arrow-right"
-                                                    onClick={() => setSelectedTab(TAB_LIFECYCLE_EVENTS)}
-                                                >
-                                                    View all events
-                                                </Button>
-                                            </CardHeader>
-                                            <EventTimeline events={dashboard.recentEvents.slice(0, 5)} />
-                                        </Stack>
-                                    </Box>
-                                </Inline>
+                                {/* Recent audit activity */}
+                                <Box xcss={fullCardStyle}>
+                                    <Stack space="space.150">
+                                        <CardHeader icon="recent" title="Recent lifecycle events">
+                                            <Button
+                                                appearance="subtle"
+                                                iconAfter="arrow-right"
+                                                onClick={() => setSelectedTab(TAB_LIFECYCLE_EVENTS)}
+                                            >
+                                                View all events
+                                            </Button>
+                                        </CardHeader>
+                                        <EventTimeline events={dashboard.recentEvents.slice(0, 5)} />
+                                    </Stack>
+                                </Box>
 
                                 <SectionMessage appearance="information">
                                     <Text>
-                                        Monitoring is read-only. Evidence verification,
-                                        independent review, expert revision, and Confluence
-                                        synchronization stay in their own workflows. Aging
-                                        thresholds are operational indicators, not regulatory
-                                        approval criteria.
+                                        Monitoring is read-only. Evidence verification, independent review,
+                                        expert revision, and Confluence synchronization remain controlled by
+                                        their existing workflows. Aging thresholds are operational indicators,
+                                        not regulatory approval criteria.
                                     </Text>
                                 </SectionMessage>
                             </Stack>
