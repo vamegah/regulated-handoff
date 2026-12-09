@@ -193,7 +193,7 @@ test('the issue panel keeps the interview on the left and the status cards on th
   assert.equal(source.split('sectionStatuses.map(').length - 1, 3);
 });
 
-test('the progress card draws a thin donut with a wide hole, the count under it and the checklist below', () => {
+test('the progress card draws a thin donut with a wide hole, the count under it and the checklist beside it', () => {
   const source = read('src/frontend/index.jsx');
   const card = source.slice(source.indexOf('title="Handover progress"'), source.indexOf('title="Agent interactions"'));
   assert.match(card, /<DonutChart/);
@@ -204,9 +204,15 @@ test('the progress card draws a thin donut with a wide hole, the count under it 
   assert.ok(size('outerRadius') > size('innerRadius'));
   assert.ok(size('outerRadius') * 2 <= size('width'), 'the ring fits the chart width');
   assert.ok(size('height') > size('outerRadius') * 2, 'there is room for the legend under the ring');
-  // The side column cannot hold a chart this wide and the checklist side by
-  // side, so they are stacked.
-  assert.match(card, /<Stack space="space\.150" alignInline="center">\s*<Stack space="space\.050" alignInline="center">\s*<DonutChart/);
+  // The checklist sits beside the donut and wraps below it only when the
+  // card is too narrow.
+  assert.match(card, /<Inline space="space\.150" alignBlock="center" shouldWrap>\s*<Stack space="space\.050" alignInline="center">\s*<DonutChart/);
+  // The side column leaves the card room for both: its minimum width, less
+  // the card's 16px padding on each side, holds the chart, a 12px gap and a
+  // 170px checklist.
+  const side = /sideColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
+  const sideMin = Number(/minWidth: '(\d+)px'/.exec(side)?.[1] ?? NaN);
+  assert.ok(sideMin - 32 >= size('width') + 12 + 160, 'the progress card fits the donut and the checklist side by side');
   assert.match(card, /colorPalette=\{progressChart\.palette\}/);
   assert.match(card, /\{progressChart\.summary\} Completed/);
   assert.match(card, /sectionStatuses\.map\(/);

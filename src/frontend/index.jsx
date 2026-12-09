@@ -76,8 +76,11 @@ const cardStyle = xcss({
 // Two-column desktop layout matching the enterprise reference: a wide
 // interview workspace and a compact governance sidebar. The sidebar stays
 // visually distinct while the main column receives the remaining width.
-const mainColumnStyle = xcss({ width: '68%', minWidth: '0px', flexGrow: '1' });
-const sideColumnStyle = xcss({ width: '30%', minWidth: '260px' });
+// The sidebar is 35% with a 360px minimum so the progress card has at
+// least 328px inside its 16px padding: the 150px donut, a 12px gap and the
+// checklist (about 160px) fit side by side.
+const mainColumnStyle = xcss({ width: '63%', minWidth: '0px', flexGrow: '1' });
+const sideColumnStyle = xcss({ width: '35%', minWidth: '360px' });
 
 // The vertical line between two dots in the activity list. It grows to fill
 // the height of its row, so it meets the next dot.
@@ -948,13 +951,14 @@ const App = () => {
                   onAction={() => openDialog('progress')}
                 />
                 {/* A donut of answered against unanswered sections, its count
-                    under it, and the section checklist below. UI Kit's
+                    under it, and the section checklist beside it. UI Kit's
                     DonutChart prints its own text in the hole (the total and
                     "Total value") at a fixed size, and no prop changes or
                     hides it. A thin ring leaves a 124px hole so that text has
-                    room; at that size the checklist goes below the chart.
-                    The chart is taller than wide to leave room for its legend. */}
-                <Stack space="space.150" alignInline="center">
+                    room. The checklist drops below only when the card is too
+                    narrow for both. The chart is taller than wide to leave
+                    room for its legend. */}
+                <Inline space="space.150" alignBlock="center" shouldWrap>
                   <Stack space="space.050" alignInline="center">
                     <DonutChart
                       data={progressChart.data}
@@ -979,7 +983,7 @@ const App = () => {
                       </Inline>
                     ))}
                   </Stack>
-                </Stack>
+                </Inline>
               </Stack>
             </Box>
 
