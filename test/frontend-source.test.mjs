@@ -13,11 +13,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND_FILES = ['src/frontend/index.jsx', 'src/frontend/governance.jsx'];
 
 // The UI Kit components from @forge/react that this project is allowed to use.
-// DonutChart is a UI Kit export (see the DonutChart page in the UI Kit docs and
-// @forge/react's own typings). It was added to the list for the progress card.
 const UI_KIT_COMPONENTS = new Set([
   'Badge', 'BarChart', 'Box', 'Button', 'ButtonGroup', 'Calendar', 'Checkbox', 'Code',
-  'CodeBlock', 'DatePicker', 'DonutChart', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
+  'CodeBlock', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
   'FormHeader', 'FormSection', 'Heading', 'HelperMessage', 'HorizontalBarChart',
   'HorizontalStackBarChart', 'Icon', 'Inline', 'Label', 'LineChart', 'LinkButton',
   'List', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter',
@@ -193,11 +191,42 @@ test('the issue panel keeps the interview on the left and the status cards on th
   assert.equal(source.split('sectionStatuses.map(').length - 1, 3);
 });
 
-test('the progress card draws a donut from the shared chart data', () => {
+test('the progress card shows the count and the section checklist, not a chart', () => {
   const source = read('src/frontend/index.jsx');
-  assert.match(source, /<DonutChart/);
-  assert.match(source, /describeProgressChart\(answeredCount, HANDOVER_FIELDS\.length\)/);
-  assert.match(source, /colorPalette=\{progressChart\.palette\}/);
+  // DonutChart adds its own centre total and legend, which crowded the
+  // narrow column and could not say "2/5 Completed".
+  assert.doesNotMatch(source, /<DonutChart|<PieChart/);
+  const card = source.slice(source.indexOf('title="Handover progress"'), source.indexOf('title="Agent interactions"'));
+  assert.match(card, /\{answeredCount\}\/\{HANDOVER_FIELDS\.length\}/);
+  assert.match(card, /Completed/);
+  assert.match(card, /sectionStatuses\.map\(/);
+});
+
+test('card actions are small subtle buttons with an arrow, on the title line', () => {
+  const source = read('src/frontend/index.jsx');
+  // UI Kit's Button has no "link" appearance; it rendered as a grey button.
+  assert.doesNotMatch(source, /appearance="link"/);
+  const header = source.slice(source.indexOf('function CardHeader'), source.indexOf('// Text that takes the room left'));
+  assert.match(header, /appearance="subtle" spacing="compact" iconAfter="arrow-right"/);
+  assert.doesNotMatch(header, /shouldWrap/);
+  for (const label of ['View details', 'Open agent', 'View all activity']) {
+    assert.match(source, new RegExp(`actionLabel=("${label}"|\\{[^}]*'${label}')`), label);
+  }
+});
+
+test('artifact tags and the agent time keep their width beside text that wraps', () => {
+  const source = read('src/frontend/index.jsx');
+  const side = source.slice(source.indexOf('title="Handover artifacts"'), source.indexOf('title="Activity"'));
+  assert.match(side, /<Box xcss=\{growTextStyle\}>/);
+  assert.match(side, /<Lozenge appearance=\{item\.appearance\}>/);
+  assert.doesNotMatch(side, /shouldWrap/);
+});
+
+test('answer rows start closed and put the question beside the title when there is room', () => {
+  const source = read('src/frontend/index.jsx');
+  assert.match(source, /const \[openSection, setOpenSection\] = useState\(null\);/);
+  const row = source.slice(source.indexOf('function SectionRow'), source.indexOf('// The activity events as a timeline'));
+  assert.ok(row.indexOf('rowTitleStyle') < row.indexOf('rowQuestionStyle'));
 });
 
 test('the issue panel has dialogs for the profile, the progress details and all activity', () => {
@@ -231,8 +260,6 @@ test('answer rows end in a chevron icon button, not a Show or Hide text button',
   assert.match(row, /iconBefore=\{isOpen \? 'chevron-up' : 'chevron-down'\}/);
   assert.match(row, /<Tooltip content=/);
   assert.doesNotMatch(row, />\s*\{isOpen \? 'Hide' : 'Show'\}\s*</);
-  // The old fixed title and question columns are gone.
-  assert.doesNotMatch(source, /rowTitleStyle|rowQuestionStyle/);
 });
 
 test('the status in an answer row never narrows below its text, and the row wraps instead', () => {
@@ -245,12 +272,18 @@ test('the status in an answer row never narrows below its text, and the row wrap
   assert.match(row, /<Inline alignBlock="center" space="space\.150" shouldWrap>/);
 });
 
-test('every title-and-control row in the issue panel wraps when the panel is narrow', () => {
+test('every title-and-control row either wraps or lets its text shrink', () => {
+  // Two ways keep a tag or button from being squeezed in a narrow panel: the
+  // row wraps, or its text sits in a growTextStyle box that shrinks and wraps
+  // inside while the tag or button keeps its width.
   const source = read('src/frontend/index.jsx');
-  const rows = source.match(/<Inline[^>]*spread="space-between"[^>]*>/g) ?? [];
+  const rows = [...source.matchAll(/<Inline[^>]*spread="space-between"[^>]*>/g)];
   assert.ok(rows.length >= 8, 'the panel has title-and-control rows');
-  for (const row of rows) {
-    assert.match(row, /shouldWrap/, row);
+  for (const match of rows) {
+    const after = source.slice(match.index + match[0].length, match.index + match[0].length + 400);
+    const shrinksText = /^\s*<Box xcss=\{growTextStyle\}>/.test(after);
+    const holdsFixedBoxes = /^\s*<Inline space="space\.075" alignBlock="center">\s*<StatusMark/.test(after);
+    assert.ok(/shouldWrap/.test(match[0]) || shrinksText || holdsFixedBoxes, match[0] + after.slice(0, 120));
   }
 });
 
