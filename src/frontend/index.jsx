@@ -4,7 +4,6 @@ import ForgeReconciler, {
   Badge,
   Box,
   Button,
-  DonutChart,
   Heading,
   Icon,
   Inline,
@@ -16,6 +15,7 @@ import ForgeReconciler, {
   ModalHeader,
   ModalTitle,
   ModalTransition,
+  ProgressBar,
   ProgressTracker,
   RadioGroup,
   SectionMessage,
@@ -44,7 +44,6 @@ import {
   describeExpertRecord,
   describeHandoverStage,
   describePendingRequest,
-  describeProgressChart,
   describeStepStatus,
   formatRelativeTime,
   formatTimestamp,
@@ -125,6 +124,40 @@ function CardTitle({ icon, title }) {
   );
 }
 
+// A card's title with an optional small action on the right ("View details
+// ->"), as in the mockup. The title takes the room that is left, so the action
+// stays on the same line in the narrow side column.
+function CardHeader({ icon, title, actionLabel, onAction }) {
+  return (
+    <Inline spread="space-between" alignBlock="center" space="space.050">
+      <Box xcss={growTextStyle}>
+        <CardTitle icon={icon} title={title} />
+      </Box>
+      {actionLabel ? (
+        <Button appearance="subtle" spacing="compact" iconAfter="arrow-right" onClick={onAction}>
+          {actionLabel}
+        </Button>
+      ) : null}
+    </Inline>
+  );
+}
+
+// Text that takes the room left in a row and wraps inside it, so the item
+// next to it (a tag, a time, a button) keeps its own width.
+const growTextStyle = xcss({ width: '1px', minWidth: '0px', flexGrow: '1' });
+
+// Side-column pieces: the count beside the checklist, the agent's time, and
+// an artifact row with a thin border as in the mockup.
+const progressCountStyle = xcss({ width: '84px', minWidth: '84px' });
+const timeColumnStyle = xcss({ minWidth: '64px', textAlign: 'right' });
+const artifactRowStyle = xcss({
+  borderColor: 'color.border',
+  borderStyle: 'solid',
+  borderWidth: 'border.width',
+  borderRadius: 'radius.small',
+  padding: 'space.100',
+});
+
 // An empty circle for a section that is not started.
 const emptyCircleStyle = xcss({
   width: '14px',
@@ -143,16 +176,15 @@ function StatusMark({ status }) {
   return <Icon glyph={status.icon} label="" size="small" color={status.iconColor} />;
 }
 
-// The answer row's two parts. The text part has a 200px minimum and takes
-// the room that is left; the status part is 150px and never narrower, so
-// "Not started" stays on one line. When a row is too narrow for both, the
-// status drops under the title instead of squeezing.
+// The answer row: number, title, question, then status and chevron, on one
+// line when there is room (as in the mockup). As the panel narrows, the
+// question drops under the title first, then the status under the text. The
+// status box never shrinks, so "Not started" stays on one line.
 const rowTextStyle = xcss({ width: '1px', minWidth: '200px', flexGrow: '1' });
+const rowTitleStyle = xcss({ width: '180px', minWidth: '150px' });
+const rowQuestionStyle = xcss({ width: '1px', minWidth: '180px', flexGrow: '1' });
 const rowStatusStyle = xcss({ width: '150px', minWidth: '150px' });
 
-// One of the five answers: number, title and question on the left, the
-// status and a chevron on the right (as in the mockup). The chevron opens
-// and closes the answer below.
 function SectionRow({ number, field, question, status, isOpen, onToggle, children }) {
   return (
     <Box xcss={sectionRowStyle}>
@@ -161,16 +193,24 @@ function SectionRow({ number, field, question, status, isOpen, onToggle, childre
           <Box xcss={rowTextStyle}>
             <Inline space="space.150" alignBlock="center">
               <Badge appearance="primary">{number}</Badge>
-              <Stack space="space.025">
-                <Text weight="semibold">{field.label}</Text>
-                <Text size="small" color="color.text.subtle">{question}</Text>
-              </Stack>
+              <Box xcss={growTextStyle}>
+                <Inline space="space.100" alignBlock="center" shouldWrap>
+                  <Box xcss={rowTitleStyle}>
+                    <Text weight="semibold">{field.label}</Text>
+                  </Box>
+                  <Box xcss={rowQuestionStyle}>
+                    <Text size="small" color="color.text.subtle">{question}</Text>
+                  </Box>
+                </Inline>
+              </Box>
             </Inline>
           </Box>
           <Box xcss={rowStatusStyle}>
-            <Inline space="space.100" alignBlock="center">
-              <StatusMark status={status} />
-              <Text size="small">{status.label}</Text>
+            <Inline spread="space-between" alignBlock="center" space="space.100">
+              <Inline space="space.075" alignBlock="center">
+                <StatusMark status={status} />
+                <Text size="small">{status.label}</Text>
+              </Inline>
               <Tooltip content={isOpen ? 'Hide the answer' : 'Show the answer'}>
                 <Button
                   appearance="subtle"
@@ -255,8 +295,9 @@ const App = () => {
   const [profileError, setProfileError] = useState('');
   // Whether this site has Rovo, so the "Open Rovo Agent" button can work.
   const [rovoEnabled, setRovoEnabled] = useState(false);
-  // The section row that is open. Only one is open at a time.
-  const [openSection, setOpenSection] = useState(HANDOVER_FIELDS[0].name);
+  // The section row that is open. Only one is open at a time, and all start
+  // closed as in the mockup; the chevron opens one.
+  const [openSection, setOpenSection] = useState(null);
 
   const [loading, setLoading] = useState(true);
   // True when the issue or its handover data could not be read. The panel
@@ -607,8 +648,6 @@ const App = () => {
     status: getSectionStatus(savedSections[field.name], form[field.name]),
   }));
 
-  const progressChart = describeProgressChart(answeredCount, HANDOVER_FIELDS.length);
-
   // The profile the labels and type give on their own, and the options shown
   // when someone edits the profile.
   const automaticProfile = classification
@@ -892,30 +931,26 @@ const App = () => {
           <Stack space="space.200">
             <Box xcss={cardStyle}>
               <Stack space="space.150">
-                <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
-                  <CardTitle icon="dashboard" title="Handover progress" />
-                  <Button appearance="link" onClick={() => openDialog('progress')}>
-                    View details
-                  </Button>
-                </Inline>
-                <Inline space="space.150" alignBlock="center" shouldWrap>
-                  <Stack space="space.025" alignInline="center">
-                    <DonutChart
-                      data={progressChart.data}
-                      labelAccessor="label"
-                      valueAccessor="count"
-                      colorAccessor="label"
-                      colorPalette={progressChart.palette}
-                      width={100}
-                      height={100}
-                      innerRadius={30}
-                      outerRadius={46}
-                      hideMenu
-                      showBorder={false}
-                    />
-                    <Heading size="medium">{progressChart.summary}</Heading>
-                    <Text size="small" color="color.text.subtle">Completed</Text>
-                  </Stack>
+                <CardHeader
+                  icon="dashboard"
+                  title="Handover progress"
+                  actionLabel="View details"
+                  onAction={() => openDialog('progress')}
+                />
+                {/* The count where the mockup has its donut, and the
+                    section checklist beside it */}
+                <Inline space="space.200" alignBlock="center">
+                  <Box xcss={progressCountStyle}>
+                    <Stack space="space.050" alignInline="center">
+                      <Heading size="xlarge">{answeredCount}/{HANDOVER_FIELDS.length}</Heading>
+                      <Text size="small" color="color.text.subtle">Completed</Text>
+                      <ProgressBar
+                        value={answeredCount / HANDOVER_FIELDS.length}
+                        appearance={answeredCount === HANDOVER_FIELDS.length ? 'success' : 'default'}
+                        ariaLabel={`${answeredCount} of ${HANDOVER_FIELDS.length} sections answered`}
+                      />
+                    </Stack>
+                  </Box>
                   <Stack space="space.100">
                     {sectionStatuses.map(({ field, status }) => (
                       <Inline key={field.name} space="space.100" alignBlock="center">
@@ -930,63 +965,64 @@ const App = () => {
 
             <Box xcss={cardStyle}>
               <Stack space="space.150">
-                <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
-                  <CardTitle icon="ai-agent" title="Agent interactions" />
-                  {rovoEnabled ? (
-                    <Button
-                      appearance="link"
-                      onClick={() => openAgent(`What is the handover status for ${issueKey}?`)}
-                    >
-                      Open agent
-                    </Button>
-                  ) : null}
-                </Inline>
-                <Inline spread="space-between" alignBlock="start" space="space.100" shouldWrap>
-                  <Stack space="space.025">
-                    <Text size="small" weight="semibold">{ROVO_AGENT.name} (Rovo)</Text>
-                    <Text size="small" color="color.text.subtle">{agentStatus.detail}</Text>
-                  </Stack>
-                  <Stack space="space.050" alignInline="end">
-                    <Lozenge appearance={agentStatus.appearance}>{agentStatus.label}</Lozenge>
-                    {agentStatus.at ? (
+                <CardHeader
+                  icon="ai-agent"
+                  title="Agent interactions"
+                  actionLabel={rovoEnabled ? 'Open agent' : null}
+                  onAction={() => openAgent(`What is the handover status for ${issueKey}?`)}
+                />
+                <Inline spread="space-between" alignBlock="start" space="space.100">
+                  <Box xcss={growTextStyle}>
+                    <Stack space="space.050">
+                      <Inline space="space.075" alignBlock="center" shouldWrap>
+                        <Text size="small" weight="semibold">{ROVO_AGENT.name} (Rovo)</Text>
+                        <Lozenge appearance={agentStatus.appearance}>{agentStatus.label}</Lozenge>
+                      </Inline>
+                      <Text size="small" color="color.text.subtle">{agentStatus.detail}</Text>
+                    </Stack>
+                  </Box>
+                  {agentStatus.at ? (
+                    <Box xcss={timeColumnStyle}>
                       <Text size="small" color="color.text.subtlest">
                         {formatRelativeTime(agentStatus.at)}
                       </Text>
-                    ) : null}
-                  </Stack>
+                    </Box>
+                  ) : null}
                 </Inline>
               </Stack>
             </Box>
 
             <Box xcss={cardStyle}>
               <Stack space="space.150">
-                <CardTitle icon="page" title="Handover artifacts" />
+                <CardHeader icon="page" title="Handover artifacts" />
                 {artifacts.map((item) => (
-                  <Inline key={item.key} spread="space-between" alignBlock="center" space="space.100" shouldWrap>
-                    <Inline space="space.075" alignBlock="center">
-                      <Icon glyph={item.key === 'confluence' ? 'page' : 'document'} label="" size="small" />
-                      {item.href ? (
-                        <Link href={item.href} openNewTab>{item.label}</Link>
-                      ) : (
-                        <Text size="small">{item.label}</Text>
-                      )}
+                  <Box key={item.key} xcss={artifactRowStyle}>
+                    <Inline spread="space-between" alignBlock="center" space="space.100">
+                      <Box xcss={growTextStyle}>
+                        <Inline space="space.075" alignBlock="center">
+                          <Icon glyph={item.key === 'confluence' ? 'page' : 'document'} label="" size="small" />
+                          {item.href ? (
+                            <Link href={item.href} openNewTab>{item.label}</Link>
+                          ) : (
+                            <Text size="small">{item.label}</Text>
+                          )}
+                        </Inline>
+                      </Box>
+                      <Lozenge appearance={item.appearance}>{item.status}</Lozenge>
                     </Inline>
-                    <Lozenge appearance={item.appearance}>{item.status}</Lozenge>
-                  </Inline>
+                  </Box>
                 ))}
               </Stack>
             </Box>
 
             <Box xcss={cardStyle}>
               <Stack space="space.150">
-                <Inline spread="space-between" alignBlock="center" space="space.100" shouldWrap>
-                  <CardTitle icon="recent" title="Activity" />
-                  {allActivity.length > 0 ? (
-                    <Button appearance="link" onClick={() => openDialog('activity')}>
-                      View all activity
-                    </Button>
-                  ) : null}
-                </Inline>
+                <CardHeader
+                  icon="recent"
+                  title="Activity"
+                  actionLabel={allActivity.length > 0 ? 'View all activity' : null}
+                  onAction={() => openDialog('activity')}
+                />
                 {activity.length === 0 ? (
                   <Text size="small" color="color.text.subtle">No handover activity yet.</Text>
                 ) : (
