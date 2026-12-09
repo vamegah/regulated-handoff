@@ -567,10 +567,11 @@ const App = () => {
 
     return (
         <Stack space="space.300">
-            {/* Header: title, project, purpose, last refresh and the refresh button */}
+            {/* Header: project, purpose, last refresh and the refresh button.
+                Jira already shows the module title "Handover Governance"
+                above the page, so the page does not repeat it. */}
             <Inline spread="space-between" alignBlock="center" space="space.200" shouldWrap>
                 <Stack space="space.100">
-                    <Heading size="xlarge">Handover Governance</Heading>
                     <Inline space="space.100" alignBlock="center">
                         <Lozenge appearance="new">Project: {projectKey}</Lozenge>
                         <Tooltip content="Lifecycle and operational monitoring for this project. Read-only.">

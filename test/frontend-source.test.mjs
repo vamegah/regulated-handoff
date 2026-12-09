@@ -346,6 +346,16 @@ test('the step line runs from the first dot to the last, level with the dots', (
   assert.match(row, /index === steps\.length - 1 \? undefined/);
 });
 
+test('the governance page does not repeat the title Jira already shows', () => {
+  const source = read('src/frontend/governance.jsx');
+  const manifest = read('manifest.yml');
+  assert.match(manifest, /title: Handover Governance/);
+  // Only the no-project fallback, shown when Jira gives no project, may
+  // carry its own heading.
+  const main = source.slice(source.indexOf('{/* Header: project, purpose'));
+  assert.doesNotMatch(main, /<Heading[^>]*>\s*Handover Governance\s*<\/Heading>/);
+});
+
 test('frontend files do not use client storage or dangerous HTML', () => {
   for (const file of FRONTEND_FILES) {
     const source = read(file);
