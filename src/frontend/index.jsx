@@ -15,7 +15,6 @@ import ForgeReconciler, {
   ModalHeader,
   ModalTitle,
   ModalTransition,
-  ProgressTracker,
   RadioGroup,
   SectionMessage,
   Spinner,
@@ -79,11 +78,33 @@ const cardStyle = xcss({
 // The sidebar is 35% with a 360px minimum so the progress card has at
 // least 328px inside its 16px padding: the 150px donut, a 12px gap and the
 // checklist (about 160px) fit side by side.
-// overflowX hidden: UI Kit's ProgressTracker draws its line a little wider
-// than its box, and without the clip it ran into the progress card's donut.
+// overflowX hidden keeps anything wider than the column from running into
+// the side column, as UI Kit's ProgressTracker line once did.
 const mainColumnStyle = xcss({ width: '63%', minWidth: '0px', flexGrow: '1', overflowX: 'hidden' });
-// The step tracker fills the main column's width and no more.
+// The step row: four equal columns, each a dot with its label centred under
+// it. Each column draws half a line on each side of its dot, so the halves
+// join into one line from the first dot to the last, level with the dots.
+// The first column has no left half and the last no right half.
 const trackerStyle = xcss({ width: '100%', maxWidth: '100%', overflowX: 'hidden' });
+const stepColumnStyle = xcss({ width: '25%', minWidth: '0px' });
+const stepLineRowStyle = xcss({ width: '100%' });
+const halfLineStyle = xcss({ width: '1px', flexGrow: '1', height: '2px' });
+// Box takes borderColor only through xcss, so each dot state is its own
+// style: a done step is a filled blue dot, the current step a blue ring, a
+// later step a grey ring.
+const stepDotBase = {
+  width: '16px',
+  minWidth: '16px',
+  height: '16px',
+  borderRadius: 'radius.full',
+  borderStyle: 'solid',
+  borderWidth: 'border.width.selected',
+};
+const stepDotStyles = {
+  visited: xcss({ ...stepDotBase, borderColor: 'color.border.brand', backgroundColor: 'color.background.brand.bold' }),
+  current: xcss({ ...stepDotBase, borderColor: 'color.border.brand', backgroundColor: 'elevation.surface' }),
+  unvisited: xcss({ ...stepDotBase, borderColor: 'color.border', backgroundColor: 'elevation.surface' }),
+};
 const sideColumnStyle = xcss({ width: '35%', minWidth: '360px' });
 
 // The vertical line between two dots in the activity list. It grows to fill
@@ -180,6 +201,56 @@ function StatusMark({ status }) {
   }
 
   return <Icon glyph={status.icon} label="" size="small" color={status.iconColor} />;
+}
+
+// A line segment is blue when both of its ends are reached.
+function lineColour(reached) {
+  return reached ? 'color.background.brand.bold' : 'color.background.neutral';
+}
+
+// The handover steps (Interview, Captured, Confluence draft, Reviewed) with
+// the line level with the dots, from the first dot to the last.
+function StepRow({ steps }) {
+  const reached = steps.map((step) => step.status === 'visited' || step.status === 'current');
+
+  return (
+    <Box xcss={trackerStyle}>
+      <Inline space="space.0" alignBlock="start">
+        {steps.map((step, index) => {
+          const dotStyle = stepDotStyles[step.status] ?? stepDotStyles.unvisited;
+          const leftReached = index > 0 && reached[index - 1] && reached[index];
+          const rightReached = index < steps.length - 1 && reached[index] && reached[index + 1];
+
+          return (
+            <Box key={step.id} xcss={stepColumnStyle}>
+              <Stack space="space.075" alignInline="center">
+                <Box xcss={stepLineRowStyle}>
+                  <Inline space="space.0" alignBlock="center">
+                    <Box
+                      xcss={halfLineStyle}
+                      backgroundColor={index === 0 ? undefined : lineColour(leftReached)}
+                    />
+                    <Box xcss={dotStyle} />
+                    <Box
+                      xcss={halfLineStyle}
+                      backgroundColor={index === steps.length - 1 ? undefined : lineColour(rightReached)}
+                    />
+                  </Inline>
+                </Box>
+                <Text
+                  size="small"
+                  weight={step.status === 'current' ? 'bold' : 'regular'}
+                  color={step.status === 'unvisited' ? 'color.text.subtle' : 'color.text'}
+                >
+                  {step.label}
+                </Text>
+              </Stack>
+            </Box>
+          );
+        })}
+      </Inline>
+    </Box>
+  );
 }
 
 // The answer row: number, title, question, then status and chevron, on one
@@ -699,15 +770,7 @@ const App = () => {
             </Inline>
 
             {/* Where the handover is: interview, captured, Confluence draft, review */}
-            {stage.steps.length > 0 ? (
-              <Box xcss={trackerStyle}>
-                <ProgressTracker
-                  label="Handover progress"
-                  items={stage.steps}
-                  spacing="cosy"
-                />
-              </Box>
-            ) : null}
+            {stage.steps.length > 0 ? <StepRow steps={stage.steps} /> : null}
 
             {/* The one call to action while an interview is waiting */}
             {captureIsPending && !hasExpertRecord ? (

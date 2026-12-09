@@ -317,10 +317,30 @@ test('the two columns stay side by side and their minimum widths fit a 640px pan
 
 test('nothing in the main column can run into the side column', () => {
   const source = read('src/frontend/index.jsx');
-  // The step tracker's line once ran past the main column into the donut.
+  // UI Kit's ProgressTracker line once ran past the main column into the donut.
   assert.match(source, /mainColumnStyle = xcss\(\{[^}]*overflowX: 'hidden'/);
-  assert.match(source, /<Box xcss=\{trackerStyle\}>\s*<ProgressTracker/);
   assert.match(source, /trackerStyle = xcss\(\{[^}]*maxWidth: '100%'/);
+});
+
+test('the step line runs from the first dot to the last, level with the dots', () => {
+  const source = read('src/frontend/index.jsx');
+  assert.doesNotMatch(source, /<ProgressTracker/);
+  assert.match(source, /<StepRow steps=\{stage\.steps\} \/>/);
+  const row = source.slice(source.indexOf('function StepRow'), source.indexOf('// The activity events as a timeline'));
+  // Each column is a quarter of the row, so the labels sit under the dots.
+  assert.match(source, /stepColumnStyle = xcss\(\{ width: '25%'/);
+  // The dot sits between two half-lines on one row, and the label under it.
+  assert.ok(row.indexOf('halfLineStyle') < row.indexOf('xcss={dotStyle}'));
+  assert.ok(row.lastIndexOf('halfLineStyle') > row.indexOf('xcss={dotStyle}'));
+  // Box takes borderColor only through xcss, never as a prop.
+  assert.doesNotMatch(row, /<Box[^>]*\sborderColor=/);
+  for (const state of ['visited', 'current', 'unvisited']) {
+    assert.match(source, new RegExp(`${state}: xcss\\(\\{ \\.\\.\\.stepDotBase, borderColor: 'color\\.border`), state);
+  }
+  assert.ok(row.indexOf('{step.label}') > row.lastIndexOf('halfLineStyle'));
+  // No line before the first dot or after the last.
+  assert.match(row, /index === 0 \? undefined/);
+  assert.match(row, /index === steps\.length - 1 \? undefined/);
 });
 
 test('frontend files do not use client storage or dangerous HTML', () => {
