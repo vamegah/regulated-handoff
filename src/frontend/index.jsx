@@ -25,6 +25,7 @@ import ForgeReconciler, {
   TagGroup,
   Text,
   TextArea,
+  Tooltip,
   User,
   xcss,
 } from '@forge/react';
@@ -72,10 +73,12 @@ const cardStyle = xcss({
 });
 
 // Two columns: the interview and answers on the left, status cards on the
-// right. Percent widths with a minimum let the right column drop below the
-// left one when the panel is narrow, because the Inline around them wraps.
-const mainColumnStyle = xcss({ width: '64%', minWidth: '400px', flexGrow: '1' });
-const sideColumnStyle = xcss({ width: '32%', minWidth: '260px', maxWidth: '340px' });
+// right. The Inline around them wraps, and a wrapped line is decided by each
+// item's width clamped to its minimum, so the left column is given a 1px
+// width (it then grows to fill the line) and a 300px minimum. The two columns
+// stay side by side down to about 620px and drop one below the other under it.
+const mainColumnStyle = xcss({ width: '1px', minWidth: '300px', flexGrow: '1' });
+const sideColumnStyle = xcss({ width: '300px', minWidth: '260px' });
 
 // The vertical line between two dots in the activity list. It grows to fill
 // the height of its row, so it meets the next dot.
@@ -122,12 +125,6 @@ function CardTitle({ icon, title }) {
   );
 }
 
-// Column widths for the answer rows. The title and status columns are fixed,
-// so the status never wraps; the question takes the space left over.
-const rowTitleStyle = xcss({ width: '190px', minWidth: '190px' });
-const rowQuestionStyle = xcss({ flexGrow: '1', minWidth: '160px' });
-const rowStatusStyle = xcss({ width: '130px', minWidth: '130px' });
-
 // An empty circle for a section that is not started.
 const emptyCircleStyle = xcss({
   width: '14px',
@@ -146,33 +143,34 @@ function StatusMark({ status }) {
   return <Icon glyph={status.icon} label="" size="small" color={status.iconColor} />;
 }
 
-// One of the five answers on one line: number, title, question, status and
-// the open or close button. The answer shows below when the row is open.
+// One of the five answers: number, title and question on the left, the
+// status and a chevron on the right (as in the mockup). The question sits
+// under the title so the row still fits a narrow panel. The chevron opens
+// and closes the answer below.
 function SectionRow({ number, field, question, status, isOpen, onToggle, children }) {
   return (
     <Box xcss={sectionRowStyle}>
       <Stack space="space.150">
-        <Inline space="space.150" alignBlock="center" shouldWrap>
-          <Badge appearance="primary">{number}</Badge>
-          <Box xcss={rowTitleStyle}>
-            <Text weight="semibold">{field.label}</Text>
-          </Box>
-          <Box xcss={rowQuestionStyle}>
-            <Text size="small" color="color.text.subtle">{question}</Text>
-          </Box>
-          <Box xcss={rowStatusStyle}>
-            <Inline space="space.075" alignBlock="center">
-              <StatusMark status={status} />
-              <Text size="small">{status.label}</Text>
-            </Inline>
-          </Box>
-          <Button
-            appearance="subtle"
-            iconBefore={isOpen ? 'chevron-up' : 'chevron-down'}
-            onClick={onToggle}
-          >
-            {isOpen ? 'Hide' : 'Show'}
-          </Button>
+        <Inline spread="space-between" alignBlock="center" space="space.150">
+          <Inline space="space.150" alignBlock="center">
+            <Badge appearance="primary">{number}</Badge>
+            <Stack space="space.025">
+              <Text weight="semibold">{field.label}</Text>
+              <Text size="small" color="color.text.subtle">{question}</Text>
+            </Stack>
+          </Inline>
+          <Inline space="space.100" alignBlock="center">
+            <StatusMark status={status} />
+            <Text size="small">{status.label}</Text>
+            <Tooltip content={isOpen ? 'Hide the answer' : 'Show the answer'}>
+              <Button
+                appearance="subtle"
+                spacing="compact"
+                iconBefore={isOpen ? 'chevron-up' : 'chevron-down'}
+                onClick={onToggle}
+              />
+            </Tooltip>
+          </Inline>
         </Inline>
         {isOpen ? children : null}
       </Stack>
@@ -898,10 +896,10 @@ const App = () => {
                       valueAccessor="count"
                       colorAccessor="label"
                       colorPalette={progressChart.palette}
-                      width={140}
-                      height={140}
-                      innerRadius={42}
-                      outerRadius={62}
+                      width={100}
+                      height={100}
+                      innerRadius={30}
+                      outerRadius={46}
                       hideMenu
                       showBorder={false}
                     />

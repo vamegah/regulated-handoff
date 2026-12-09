@@ -225,6 +225,26 @@ test('editing the profile saves through the shared service and reads the radio v
   assert.equal(/<Textfield|<TextArea[^>]*profile/i.test(radio), false);
 });
 
+test('answer rows end in a chevron icon button, not a Show or Hide text button', () => {
+  const source = read('src/frontend/index.jsx');
+  const row = source.slice(source.indexOf('function SectionRow'), source.indexOf('// The activity events as a timeline'));
+  assert.match(row, /iconBefore=\{isOpen \? 'chevron-up' : 'chevron-down'\}/);
+  assert.match(row, /<Tooltip content=/);
+  assert.doesNotMatch(row, />\s*\{isOpen \? 'Hide' : 'Show'\}\s*</);
+  // The question sits under the title, so no fixed-width columns are left.
+  assert.doesNotMatch(source, /rowTitleStyle|rowQuestionStyle|rowStatusStyle/);
+});
+
+test('the main column can shrink to a narrow panel before the side column wraps below it', () => {
+  const source = read('src/frontend/index.jsx');
+  const main = /mainColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
+  const side = /sideColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
+  const px = (css, name) => Number(new RegExp(name + ": '(\\d+)px'").exec(css)?.[1] ?? NaN);
+  // Both columns together, with the 16px gap, must fit a 640px panel.
+  assert.ok(px(main, 'minWidth') + px(side, 'width') + 16 <= 640, 'the two columns fit 640px');
+  assert.match(main, /flexGrow: '1'/);
+});
+
 test('frontend files do not use client storage or dangerous HTML', () => {
   for (const file of FRONTEND_FILES) {
     const source = read(file);
