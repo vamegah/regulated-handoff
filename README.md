@@ -6,25 +6,38 @@ A Forge app that captures expert handover knowledge against Jira issues, support
 
 ## Judge quick start
 
-> Status: the steps below describe the intended judge path. The live acceptance pass on a dedicated site has not been completed yet. Update this section from the tested behavior before submitting.
+> Status: every step below was run live on a Forge demo site with Rovo, Jira Service Management and Confluence (2026-12-08 and 2026-12-09), and production version 2.1.0 was installed from the link below. Not yet tested live: an unauthorized (non-admin) user, and Rovo picking up a profile chosen with **Edit profile**. Details: `TASKS.md` and `docs/acceptance-runbook.md`.
 
 **Installation link:** [Install Regulated Handoff Context](https://developer.atlassian.com/console/install/74a109bc-6542-4346-a1c4-daf829a0de87?signature=AYABeKHncdYY0RXiKIhG32kI8qcAAAADAAdhd3Mta21zAEthcm46YXdzOmttczp1cy13ZXN0LTI6NzA5NTg3ODM1MjQzOmtleS83MDVlZDY3MC1mNTdjLTQxYjUtOWY5Yi1lM2YyZGNjMTQ2ZTcAuAECAQB4CxqLTo9l4lqXuFjNim1xJM%2Bp%2F3TVP9xHS2BrU5DRRucB8xjoJ3OS1%2FL3xKhQiDJtMAAAAH4wfAYJKoZIhvcNAQcGoG8wbQIBADBoBgkqhkiG9w0BBwEwHgYJYIZIAWUDBAEuMBEEDOlNbfaTqs7fTn5UngIBEIA7FMhWL9NjeCuAwWX0RS79ozCIRe9Kh2uMl9CKO7d6EYZVHauwwuz7fHPzjItbIHJD2gVpwZH5szI3hN0AB2F3cy1rbXMAS2Fybjphd3M6a21zOmV1LXdlc3QtMTo3MDk1ODc4MzUyNDM6a2V5LzQ2MzBjZTZiLTAwYzMtNGRlMi04NzdiLTYyN2UyMDYwZTVjYwC4AQICAHi9bVMAkme4qVQX1fQHo6ePw3H40A7cGfz7yrmSfBWMXgHSoFzRT2lXu8gksx1fGz4CAAAAfjB8BgkqhkiG9w0BBwagbzBtAgEAMGgGCSqGSIb3DQEHATAeBglghkgBZQMEAS4wEQQMyCnwGEeyz2RVyfO9AgEQgDtf92k4SYPDFNeVKlzvr3qx6WuLR%2BPRlXpyqOsr8PnEr7jKLvPjmrrRX7HLrOFLo0KG0Znb%2F9vGshNFHwAHYXdzLWttcwBLYXJuOmF3czprbXM6dXMtZWFzdC0xOjcwOTU4NzgzNTI0MzprZXkvNmMxMjBiYTAtNGNkNS00OTg1LWI4MmUtNDBhMDQ5NTJjYzU3ALgBAgIAeDYASx0XCjkny4iLV6vz%2BKtEGSGT6kdt0QRpkn6D%2FlVEAZYdX44icBuGCwtW%2Bb7%2FD9QAAAB%2BMHwGCSqGSIb3DQEHBqBvMG0CAQAwaAYJKoZIhvcNAQcBMB4GCWCGSAFlAwQBLjARBAyPWi66TyD8QMdfp4UCARCAOznLikRzBe5jbnHBpNW2%2B8WZDQUfzfl2uiYOgarF9G4yoLOL%2Bf2VKFjaYrIrN4JaunQ5mDwz85zo7O8bAgAAAAAMAAAQAAAAAAAAAAAAAAAAAA3ItGfmEgvJsnkqugaa6BH%2F%2F%2F%2F%2FAAAAAQAAAAAAAAAAAAAAAQAAADL8lhJbMXMIOboPrI%2F0vf24NFfrwk5JXAesHwxnjSqlwAHfemTHGN6Juqd1GSjzulfrOJtagxa0IKt%2F8YW%2Bv%2Fx5I5c%3D&product=jira&product=confluence)
 
 The link installs the production version on Jira and on Confluence. Install it on both, on the same site: the Confluence install is needed for the draft pages.
 
-**What you need:** a Jira Cloud site and a Confluence Cloud site (same Atlassian organization), site-admin rights to install the app, and Rovo enabled. No custom Jira workflow status is required.
+**What you need:**
+
+- **Rovo enabled on the site.** The app's agent runs in Rovo. Free Atlassian sites do not include Rovo (Atlassian lists it for Standard, Premium and Enterprise). A Forge demo site (`forge site provision`) includes it, and that is what the tests used.
+- Jira and Confluence on the **same site**, and site-admin rights to install the app on both.
+- A **second project administrator** to try a review (the expert cannot review their own record).
+- An **organization admin** only for the optional MCP step.
+- No custom Jira workflow status. Any project type works; the tests used Jira Service Management.
 
 **Try it in about five minutes:**
 
-1. Install the app from the link, for both Jira and Confluence on the same site. Approve the Jira, Confluence and storage permissions.
-2. In a Jira project, create an issue and add a label such as `iso-14971` (medical device risk), `iso-26262` (automotive functional safety), `iec-62304` or `iso-13485`. An issue type of Hazard or Bug also changes the wording. Without a label the app uses standard questions.
-3. Open the issue. In the **Expert Handover Context** panel, the app shows which interview profile applies. Select **Start handover interview**. Moving the issue into a status named `Handover` does the same thing automatically.
-4. Open Rovo, choose the **Expert Handover** agent, and answer its five questions. Confirm the summary when asked. The agent saves the record to the issue.
-5. Ask the agent to create a Confluence draft. Give it a numeric Confluence space ID and accept or change the suggested regulation tags. The page is created as a draft and stays a draft.
-6. As the incoming engineer, ask: "What did the previous owner say about this hazard?" The agent (or an MCP client connected to the Atlassian MCP server) calls `query-expert-context` and returns the stored answers.
-7. As a second project administrator, ask the agent to review the handover. The original expert cannot review their own record.
+1. **Install** from the link for both Jira and Confluence on the same site, and approve the permissions.
+2. **Create an issue** with a label such as `iso-14971` (medical device risk), `iso-26262` (automotive functional safety), `iec-62304` or `iso-13485`. An issue type of Hazard or Bug also changes the wording. Without a label the app uses standard questions.
+3. **Open the panel.** On the issue, select **Expert Handover Context** in the row under the title (or under **���**). The panel shows the four steps (Interview, Captured, Confluence draft, Reviewed), the interview profile, the five sections and, on the right, progress, the agent, artifacts and activity. **Edit profile** changes which question wording the agent uses on this issue.
+4. **Start the interview.** Select **Start handover interview** (moving the issue into a status named `Handover` does the same), then **Open Rovo Agent**. Answer the agent's five questions and confirm the summary. *Expected:* the panel shows the record as captured, 5/5, awaiting review.
+5. **Create the Confluence draft.** Ask the agent to create it, give a numeric Confluence space ID, and confirm the regulation tags. *Expected:* the artifacts card links the page, and the page stays a draft.
+6. **Review.** As the second project administrator, ask the agent to review the handover. Request changes, revise as the expert, then accept. *Expected:* the expert's own review is refused; the panel ends at Reviewed.
+7. **Synchronize.** Ask the agent to preview the Confluence sync, then confirm it. *Expected:* the existing draft is updated in place, and no new page is created.
+8. **Monitor.** Open **Handover Governance** in the project sidebar. *Expected:* counts, status chart, items needing attention, lifecycle events and operational events.
 
 Use synthetic data only. The app records expert statements; it does not certify compliance or approve evidence.
+
+**Known limits:**
+
+- A Confluence edit made between the sync preview and the sync is replaced by the Jira record; Jira is the source of truth.
+- The panel's progress chart is UI Kit's donut, which prints its own "Total value" in the centre; the completed count is under it.
+- Operational events expire after 365 days and start empty on a new installation.
 
 **Supported compliance labels:** `iso-14971`, `iso-26262`, `iec-62304`, `iso-13485`. Case, hyphens and edition suffixes are ignored (`ISO14971:2019` works). Jira labels cannot contain spaces, so typing `ISO 14971` saves two labels, `ISO` and `14971`; the app recognizes that pair too.
 
@@ -37,7 +50,8 @@ The tailored questions apply only before a handover record exists. Once an issue
 The app's `rovo:mcp` module exposes one read-only tool, `query-expert-context`, through the Atlassian MCP server. Any MCP-capable client (for example Claude Code, Claude Desktop or VS Code) can call it with the signed-in user's Jira permissions.
 
 - **Endpoint:** `https://mcp.atlassian.com/forge/74a109bc-6542-4346-a1c4-daf829a0de87`
-- **Before it works:** an organization admin must turn the tool on in Atlassian Administration (**Apps → Sites → your site → Connected apps → Regulated Handoff Context → View app details → Tools selection**). External MCP access is an Atlassian Preview feature and is off by default.
+- **Before it works:** an organization admin must turn the tool on in Atlassian Administration (**Apps → Sites → your site → Connected apps → Regulated Handoff Context → View app details → Tools selection**). External MCP access is an Atlassian Preview feature and is off by default. The setting belongs to the installation, so turn it on again after a reinstall. Tested 2026-12-08 from Kiro: an issue with a record, an issue without one, and a missing issue each returned the expected answer.
+- **If the client lists no tools** ("not allowed to expose its tools") on a site where the app is installed on both Jira and Confluence: Atlassian has acknowledged a Preview bug. Disconnect Confluence for the app, turn **Tools** off and on, then reconnect Confluence ([community thread](https://community.developer.atlassian.com/t/rovo-mcp-external-endpoint-returns-not-allowed-to-expose-its-tools-when-enable-tools-is-turned-on-while-the-app-is-connected-to-jira-confluence/103670)).
 - **If calls fail with "terminated" or "Connection closed":** antivirus that scans encrypted traffic (for example Norton Web/Mail Shield) can break the MCP responses. Exclude Atlassian or your MCP client from that scanning. Kiro and other clients that cannot connect directly can use `npx -y mcp-remote <endpoint>` as a local bridge.
 - **Skill for third-party agents:** [`skills/expert-handover-context/SKILL.md`](skills/expert-handover-context/SKILL.md) tells an agent how to set up the server, call the tool, present the five sections, and keep expert statements separate from verified evidence. Copy the folder into your agent's skills directory. It is MIT licensed with the rest of the repository.
 
