@@ -3,7 +3,6 @@ import ForgeReconciler, {
   Badge,
   Box,
   Button,
-  DonutChart,
   Heading,
   Icon,
   Inline,
@@ -15,6 +14,7 @@ import ForgeReconciler, {
   ModalHeader,
   ModalTitle,
   ModalTransition,
+  PieChart,
   ProgressTracker,
   RadioGroup,
   SectionMessage,
@@ -947,15 +947,15 @@ const App = () => {
                   actionLabel="View details"
                   onAction={() => openDialog('progress')}
                 />
-                {/* The donut and its count, with the section checklist
-                    beside it. The chart is 110px wide so the checklist fits
-                    next to it in the side column; it wraps below only on a
-                    very narrow panel. UI Kit's DonutChart draws its own total
-                    in the hole and its own legend; the height leaves room for
-                    the legend so the ring is not cut off. */}
+                {/* A pie of answered against unanswered sections, its count
+                    under it, and the section checklist beside it. A pie, not
+                    UI Kit's DonutChart: the donut always prints its own total
+                    ("5 Total value") in the hole and cannot show "0/5". The
+                    chart is 110px wide so the checklist fits next to it, and
+                    taller than wide to leave room for the chart's legend. */}
                 <Inline space="space.150" alignBlock="center" shouldWrap>
                   <Stack space="space.050" alignInline="center">
-                    <DonutChart
+                    <PieChart
                       data={progressChart.data}
                       labelAccessor="label"
                       valueAccessor="count"
@@ -963,8 +963,6 @@ const App = () => {
                       colorPalette={progressChart.palette}
                       width={110}
                       height={140}
-                      innerRadius={34}
-                      outerRadius={50}
                       hideMenu
                       showBorder={false}
                     />

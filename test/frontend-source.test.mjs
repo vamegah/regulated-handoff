@@ -13,11 +13,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const FRONTEND_FILES = ['src/frontend/index.jsx', 'src/frontend/governance.jsx'];
 
 // The UI Kit components from @forge/react that this project is allowed to use.
-// DonutChart is a UI Kit export (the DonutChart page in the UI Kit docs and
-// @forge/react's own typings); the project owner chose it for the progress card.
 const UI_KIT_COMPONENTS = new Set([
   'Badge', 'BarChart', 'Box', 'Button', 'ButtonGroup', 'Calendar', 'Checkbox', 'Code',
-  'CodeBlock', 'DatePicker', 'DonutChart', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
+  'CodeBlock', 'DatePicker', 'EmptyState', 'ErrorMessage', 'Form', 'FormFooter',
   'FormHeader', 'FormSection', 'Heading', 'HelperMessage', 'HorizontalBarChart',
   'HorizontalStackBarChart', 'Icon', 'Inline', 'Label', 'LineChart', 'LinkButton',
   'List', 'ListItem', 'LoadingButton', 'Lozenge', 'Modal', 'ModalBody', 'ModalFooter',
@@ -193,18 +191,18 @@ test('the issue panel keeps the interview on the left and the status cards on th
   assert.equal(source.split('sectionStatuses.map(').length - 1, 3);
 });
 
-test('the progress card draws a donut small enough for the checklist beside it', () => {
+test('the progress card draws a pie small enough for the checklist beside it, with the count under it', () => {
   const source = read('src/frontend/index.jsx');
   const card = source.slice(source.indexOf('title="Handover progress"'), source.indexOf('title="Agent interactions"'));
-  assert.match(card, /<DonutChart/);
+  // DonutChart prints its own total ("5 Total value") in the hole, which
+  // contradicts "0/5 Completed", so the card uses a pie.
+  assert.doesNotMatch(source, /<DonutChart/);
+  assert.match(card, /<PieChart/);
   const size = (name) => Number(new RegExp(name + '=\\{(\\d+)\\}').exec(card)?.[1] ?? NaN);
   // The side column is about 300px inside its padding; the checklist needs
   // about 160px and the gap 12px, so the chart must stay at or under 120px.
-  assert.ok(size('width') <= 120, 'the donut leaves room for the checklist');
-  // The outer ring must fit the chart's width and leave height for the legend.
-  assert.ok(size('outerRadius') * 2 <= size('width'), 'the ring fits the chart width');
-  assert.ok(size('height') > size('outerRadius') * 2, 'there is room for the legend under the ring');
-  assert.ok(size('innerRadius') < size('outerRadius'));
+  assert.ok(size('width') <= 120, 'the pie leaves room for the checklist');
+  assert.ok(size('height') > size('width'), 'there is room for the legend under the pie');
   assert.match(card, /colorPalette=\{progressChart\.palette\}/);
   assert.match(card, /\{progressChart\.summary\} Completed/);
   assert.match(card, /sectionStatuses\.map\(/);
