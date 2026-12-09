@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import ForgeReconciler, {
   Badge,
@@ -65,19 +64,19 @@ import {
 // Card styles. UI Kit accepts only Atlassian design tokens here, so the
 // panel follows Jira's light and dark themes automatically.
 const cardStyle = xcss({
-  backgroundColor: 'elevation.surface.raised',
-  boxShadow: 'elevation.shadow.raised',
+  backgroundColor: 'elevation.surface',
+  borderColor: 'color.border',
+  borderStyle: 'solid',
+  borderWidth: 'border.width',
   borderRadius: 'radius.medium',
   padding: 'space.200',
 });
 
-// Two columns: the interview and answers on the left, status cards on the
-// right. The Inline around them wraps, and a wrapped line is decided by each
-// item's width clamped to its minimum, so the left column is given a 1px
-// width (it then grows to fill the line) and a 300px minimum. The two columns
-// stay side by side down to about 620px and drop one below the other under it.
-const mainColumnStyle = xcss({ width: '1px', minWidth: '300px', flexGrow: '1' });
-const sideColumnStyle = xcss({ width: '300px', minWidth: '260px' });
+// Two-column desktop layout matching the enterprise reference: a wide
+// interview workspace and a compact governance sidebar. The sidebar stays
+// visually distinct while the main column receives the remaining width.
+const mainColumnStyle = xcss({ width: '68%', minWidth: '0px', flexGrow: '1' });
+const sideColumnStyle = xcss({ width: '30%', minWidth: '260px' });
 
 // The vertical line between two dots in the activity list. It grows to fill
 // the height of its row, so it meets the next dot.
@@ -96,7 +95,7 @@ const activityDotStyle = {
 };
 
 const sectionRowStyle = xcss({
-  backgroundColor: 'elevation.surface',
+  backgroundColor: 'elevation.surface.raised',
   borderColor: 'color.border',
   borderStyle: 'solid',
   borderWidth: 'border.width',
@@ -667,14 +666,23 @@ const App = () => {
 
   return (
     <Stack space="space.200">
-      <Inline space="space.200" alignBlock="start" shouldWrap>
-        {/* Left column: the interview and the five answers */}
+      <Inline space="space.200" alignBlock="start" shouldWrap={false}>
+        {/* Primary workspace: interview and five answers */}
         <Box xcss={mainColumnStyle}>
-          <Stack space="space.300">
-            {/* Jira shows the panel title above this. One status tag for the handover. */}
+          <Stack space="space.200">
+            {/* App identity and current issue context. */}
+            <Stack space="space.050">
+              <Heading size="large">Expert Handover</Heading>
+              <Text size="small" color="color.text.subtle">
+                Capture, validate and preserve the knowledge needed by the next owner.
+                {issueKey ? ` Issue: ${issueKey}` : ''}
+              </Text>
+            </Stack>
+
+            {/* Current lifecycle state */}
             <Inline spread="space-between" alignBlock="center" space="space.200" shouldWrap>
               <Text color="color.text.subtle">
-                Capture, validate and keep the expert knowledge for this regulated handover.
+                Regulated handover workflow
               </Text>
               <Lozenge appearance={stage.status.appearance} isBold>
                 {stage.status.label}
@@ -1012,6 +1020,21 @@ const App = () => {
                     </Inline>
                   </Box>
                 ))}
+              </Stack>
+            </Box>
+
+            <Box xcss={cardStyle}>
+              <Stack space="space.150">
+                <CardHeader icon="info" title="Issue context" />
+                <SummaryRow label="Project" value={issueKey ? issueKey.split('-')[0] : '—'} />
+                <SummaryRow label="Issue" value={issueKey || '—'} />
+                <SummaryRow
+                  label="Governance profile"
+                  value={interviewProfile?.regulationTags?.join(', ') || 'Standard'}
+                />
+                <Text size="small" color="color.text.subtle">
+                  Context is read from the Jira issue and interview profile. This panel does not change issue fields.
+                </Text>
               </Stack>
             </Box>
 

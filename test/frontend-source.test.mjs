@@ -287,13 +287,15 @@ test('every title-and-control row either wraps or lets its text shrink', () => {
   }
 });
 
-test('the main column can shrink to a narrow panel before the side column wraps below it', () => {
+test('the two columns stay side by side and their minimum widths fit a 640px panel', () => {
   const source = read('src/frontend/index.jsx');
   const main = /mainColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
   const side = /sideColumnStyle = xcss\(\{([^}]*)\}/.exec(source)?.[1] ?? '';
   const px = (css, name) => Number(new RegExp(name + ": '(\\d+)px'").exec(css)?.[1] ?? NaN);
-  // Both columns together, with the 16px gap, must fit a 640px panel.
-  assert.ok(px(main, 'minWidth') + px(side, 'width') + 16 <= 640, 'the two columns fit 640px');
+  // The columns do not wrap, so their minimum widths plus the 16px gap must
+  // fit a 640px panel.
+  assert.ok(px(main, 'minWidth') + px(side, 'minWidth') + 16 <= 640, 'the two columns fit 640px');
+  assert.match(source, /<Inline space="space\.200" alignBlock="start" shouldWrap=\{false\}>/);
   assert.match(main, /flexGrow: '1'/);
 });
 
