@@ -7,6 +7,7 @@ Draft text for the Codegeist 2026 submission form. Everything below describes be
 - **Bonus prizes entered:** Best Agents, Best app with Atlassian MCP
 - **Installation link:** the production link in the README judge quick start
 - **Repository:** https://github.com/vamegah/regulated-handoff
+- **Demo video:** https://youtu.be/BJyHRuTx6n4
 
 ## Tagline (one line)
 
